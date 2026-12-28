@@ -22,7 +22,7 @@
   <!-- L'EN-TÊTE : le nom de la page à gauche, le bouton responsable et le bouton du menu à droite -->
   <header>
     <div>
-      <p class="nom-appli"><span id="nom-etablissement">Stock du bar</span> - version 3.4</p>
+      <p class="nom-appli"><span id="nom-etablissement">Stock du bar</span> - version 4.0<span id="etat-synchro"></span></p>
       <h1 id="titre-page">Accueil</h1>
     </div>
     <div class="boutons-entete">
@@ -390,6 +390,31 @@
     <!-- ========== PAGE RÉGLAGES ========== -->
     <section id="page-reglages" class="page cache">
       <section class="carte">
+        <h2>Synchronisation en ligne</h2>
+        <p class="aide">Connecte chaque appareil (téléphone, PC, tablette) au même compte : ils auront tous
+          les mêmes produits, quantités, réglages et historique. L'appli continue de marcher sans internet,
+          et renvoie les changements dès que la connexion revient.</p>
+        <p id="info-compte-synchro" class="info-sauvegarde"></p>
+
+        <div id="bloc-connexion-synchro" class="cache">
+          <label for="champ-email-synchro">E-mail du compte</label>
+          <input type="email" id="champ-email-synchro" autocomplete="username" placeholder="Ex. : stock@restaurant.be">
+          <label for="champ-mdp-synchro">Mot de passe (6 caractères minimum)</label>
+          <input type="password" id="champ-mdp-synchro" autocomplete="current-password">
+          <button type="button" id="bouton-connexion-synchro">Se connecter</button>
+          <button type="button" id="bouton-creer-compte-synchro" class="bouton-secondaire">Créer le compte</button>
+          <p class="aide">« Créer le compte » : une seule fois, sur le premier appareil. Sur les autres, « Se connecter ».</p>
+        </div>
+
+        <div id="bloc-connecte-synchro" class="cache">
+          <button type="button" id="bouton-synchroniser">Synchroniser maintenant</button>
+          <button type="button" id="bouton-deconnexion-synchro" class="bouton-secondaire">Se déconnecter</button>
+        </div>
+
+        <p id="message-synchro"></p>
+      </section>
+
+      <section class="carte">
         <h2>Mode responsable</h2>
         <p class="aide">Avec un code, les employés peuvent seulement compter, vendre (−), recevoir (+), faire l'inventaire
           et préparer les commandes. Les prix, la valeur du stock, les modifications, les suppressions et les réglages
@@ -542,5 +567,8 @@
   <script src="app1.js"></script>
   <script src="app2.js"></script>
   <script src="app3.js"></script>
+  <!-- La bibliothèque Supabase (synchronisation en ligne), puis notre code de synchronisation -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js"></script>
+  <script src="synchro.js"></script>
 </body>
 </html>
