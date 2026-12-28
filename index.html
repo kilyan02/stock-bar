@@ -22,7 +22,7 @@
   <!-- L'EN-TÊTE : le nom de la page à gauche, le bouton responsable et le bouton du menu à droite -->
   <header>
     <div>
-      <p class="nom-appli"><span id="nom-etablissement">Stock du bar</span> - version 3.3</p>
+      <p class="nom-appli"><span id="nom-etablissement">Stock du bar</span> - version 3.4</p>
       <h1 id="titre-page">Accueil</h1>
     </div>
     <div class="boutons-entete">
@@ -462,6 +462,12 @@
         <h2>Coordonnées (signature des commandes)</h2>
         <p class="aide">Ces informations sont ajoutées en bas de chaque commande envoyée aux fournisseurs,
           sous le nom affiché. Toutes les cases sont facultatives : une case vide n'apparaît pas.</p>
+
+        <label class="ligne-case" style="display: flex; gap: 10px; align-items: flex-start; font-weight: normal">
+          <input type="checkbox" id="case-signature" style="width: auto; margin-top: 3px">
+          <span>Ajouter la signature en bas des commandes<br>
+            <small class="aide">Décoche si Gmail (ou ta messagerie) ajoute déjà une signature, pour ne pas l'avoir deux fois.</small></span>
+        </label>
 
         <label for="champ-adresse">Adresse de livraison</label>
         <input type="text" id="champ-adresse" maxlength="120" placeholder="Ex. : Rue de l'Église 1, 4130 Esneux">
