@@ -1516,3 +1516,51 @@ input[type="color"] {
 #message-synchro:empty {
   display: none;
 }
+
+/* Version 4.1 : lire une facture */
+#message-facture {
+  font-weight: 600;
+  font-size: 14px;
+}
+
+#message-facture.succes {
+  color: var(--succes);
+}
+
+#message-facture.attention {
+  color: var(--danger);
+}
+
+#message-facture:empty {
+  display: none;
+}
+
+.ligne-facture {
+  border: 1px solid var(--bordure);
+  border-radius: var(--rayon);
+  padding: 10px 12px;
+  margin: 10px 0;
+}
+
+.ligne-facture.non-reconnue {
+  border-color: var(--alerte);
+  border-left-width: 4px;
+}
+
+.texte-facture {
+  margin: 0 0 4px;
+  font-size: 13px;
+  color: var(--texte-doux);
+}
+
+.grille-facture {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.bouton-lot-facture {
+  margin: 6px 0 0;
+  padding: 6px 10px;
+  font-size: 13px;
+}
