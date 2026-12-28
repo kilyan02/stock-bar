@@ -864,6 +864,10 @@ function texteCommande(nomFournisseur) {
 //   TVA : BE ...
 // Les lignes vides sont simplement oubliées. Rien de rempli = pas de signature.
 function signatureCommande() {
+  // Signature coupée dans Réglages : le message s'arrête à "Merci d'avance et bonne journée !"
+  if (!apparence.signatureActive) {
+    return "";
+  }
   const lignes = [];
   const etablissement = nomEtablissementPourMessage();
   if (etablissement) {
