@@ -1,0 +1,1496 @@
+/* L'apparence de la page (version 2.7 : style "Moderne épuré" et couleurs réglables) */
+
+/* LES COULEURS DE L'APPLI
+   Toutes les couleurs passent par ces "variables" (les noms qui commencent par --).
+   Ce sont les valeurs du style "Moderne épuré". Dans Réglages > Apparence, app.js les remplace
+   par les couleurs choisies : toute l'appli change d'un coup, sans toucher au reste du fichier. */
+:root {
+  --fond: #f6f7f9;            /* le fond de la page */
+  --surface: #ffffff;         /* le fond des cartes et des fiches */
+  --texte: #111827;           /* le texte principal */
+  --texte-doux: #6b7280;      /* le texte secondaire (aides, détails) */
+  --bordure: #e5e7eb;         /* les fines bordures */
+  --entete: #ffffff;          /* le fond de l'en-tête */
+  --entete-texte: #111827;    /* le texte de l'en-tête */
+  --accent: #2563eb;          /* la couleur principale : boutons, titres, montants */
+  --accent-texte: #ffffff;    /* le texte sur un bouton de la couleur principale */
+  --alerte: #d97706;          /* "à commander", changements pas enregistrés */
+  --succes: #16a34a;          /* vert : livraisons, boutons "+1 casier", "Copier" */
+  --danger: #dc2626;          /* rouge : stock à zéro, suppressions */
+  --secondaire: #eef0f3;      /* les boutons discrets (Annuler, Effacer...) */
+  --rayon: 14px;              /* l'arrondi des coins */
+
+  /* Les versions très claires, calculées automatiquement à partir des couleurs ci-dessus.
+     color-mix mélange deux couleurs : ici 14 % de la couleur + 86 % du fond des cartes. */
+  --accent-clair: color-mix(in srgb, var(--accent) 14%, var(--surface));
+  --alerte-clair: color-mix(in srgb, var(--alerte) 15%, var(--surface));
+  --succes-clair: color-mix(in srgb, var(--succes) 15%, var(--surface));
+  --danger-clair: color-mix(in srgb, var(--danger) 14%, var(--surface));
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+  margin: 0;
+  background-color: var(--fond);
+  color: var(--texte);
+  -webkit-font-smoothing: antialiased;
+}
+
+header {
+  background-color: var(--entete);
+  color: var(--entete-texte);
+  padding: 12px 16px;
+  display: flex;                    /* titre à gauche, boutons à droite */
+  align-items: center;
+  justify-content: space-between;
+  position: sticky;                 /* l'en-tête reste visible en haut quand on descend */
+  top: 0;
+  z-index: 10;
+  border-bottom: 1px solid var(--bordure);
+}
+
+header h1 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 600;
+}
+
+main {
+  padding: 16px;
+  max-width: 800px;
+  margin: 0 auto;
+}
+
+h2 {
+  margin-top: 0;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+#compteur {
+  color: var(--texte-doux);
+  font-size: 14px;
+}
+
+/* Une "carte" : un cadre blanc à coins arrondis */
+.carte {
+  background-color: var(--surface);
+  border: 1px solid var(--bordure);
+  border-radius: var(--rayon);
+  padding: 16px;
+  margin-bottom: 16px;
+}
+
+/* Le formulaire */
+label {
+  display: block;        /* chaque étiquette sur sa propre ligne */
+  font-weight: 600;
+  font-size: 14px;
+  margin: 12px 0 4px 0;
+}
+
+input,
+select {
+  width: 100%;           /* le champ prend toute la largeur */
+  box-sizing: border-box;
+  padding: 10px 12px;
+  font-size: 16px;       /* 16 px minimum : sinon l'iPhone zoome tout seul */
+  border: 1px solid var(--bordure);
+  border-radius: calc(var(--rayon) * 0.6);
+  background-color: var(--surface);
+  color: var(--texte);
+}
+
+input:focus,
+select:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 0;
+}
+
+button {
+  background-color: var(--accent);
+  color: var(--accent-texte);
+  border: none;
+  border-radius: calc(var(--rayon) * 0.7);
+  padding: 12px 20px;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+  margin-top: 16px;
+}
+
+button:active {
+  transform: scale(0.98);   /* petit effet "enfoncé" quand on appuie */
+}
+
+#message-ajout {
+  font-weight: 600;
+  color: var(--succes);
+}
+
+/* Une fiche produit : infos à gauche, quantité à droite */
+.fiche {
+  background-color: var(--surface);
+  border: 1px solid var(--bordure);
+  border-radius: var(--rayon);
+  padding: 12px 16px;
+  margin-bottom: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.fiche-nom {
+  font-size: 17px;
+  font-weight: 600;
+  margin: 0 0 4px 0;
+}
+
+.fiche-details {
+  margin: 0;
+  font-size: 13px;
+  color: var(--texte-doux);
+}
+
+.categorie {
+  display: inline-block;
+  background-color: var(--accent-clair);
+  color: var(--accent);
+  border-radius: 999px;
+  padding: 2px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+
+/* La zone quantité : bouton −, nombre, bouton + */
+.zone-quantite {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Les petits boutons ronds + et − */
+.bouton-rond {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  margin: 0;
+  border-radius: 50%;
+  font-size: 22px;
+  line-height: 40px;
+}
+
+.bouton-moins {
+  background-color: var(--secondaire);
+  color: var(--texte);
+}
+
+/* Quantité à zéro : en rouge */
+.quantite-vide {
+  color: var(--danger);
+}
+
+/* Un groupe de produits (un fournisseur) */
+.groupe {
+  margin-bottom: 24px;
+}
+
+/* Le titre d'un groupe : nom du fournisseur et jour de commande */
+.groupe-titre {
+  padding: 4px 4px 8px 4px;
+  margin-bottom: 4px;
+  border-bottom: 2px solid var(--accent);
+}
+
+.groupe-titre h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.groupe-titre p {
+  margin: 2px 0 0 0;
+  font-size: 13px;
+  color: var(--texte-doux);
+}
+
+.groupe-titre p:empty {
+  display: none;
+}
+
+/* --- Casiers et quantité modifiable --- */
+
+/* La colonne de droite : la ligne − quantité +, puis le bouton casier en dessous */
+.colonne-quantite {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+/* La quantité est une case où l'on peut taper le nombre exact */
+.quantite-champ {
+  width: 64px;
+  padding: 6px 4px;
+  font-size: 20px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.quantite-champ.quantite-vide {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+/* Le bouton "+1 casier" */
+.bouton-casier {
+  margin: 0;
+  padding: 6px 12px;
+  font-size: 14px;
+  background-color: var(--succes);
+  color: #ffffff;
+}
+
+/* Le petit encadré "2 casiers + 5 bouteilles" */
+.detail-casiers {
+  display: inline-block;
+  background-color: var(--succes-clair);
+  color: var(--succes);
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;         /* le texte reste sur une seule ligne */
+}
+
+/* --- Réglages : enregistrement et remise à zéro --- */
+#info-enregistrement {
+  font-size: 13px;
+  color: var(--texte-doux);
+}
+
+/* Bouton discret, gris, pour ne pas cliquer dessus par erreur */
+#bouton-reinitialiser {
+  background-color: var(--secondaire);
+  color: var(--texte);
+  font-size: 14px;
+  padding: 8px 14px;
+  margin-top: 4px;
+}
+
+/* Quand il demande confirmation, il devient rouge */
+#bouton-reinitialiser.a-confirmer {
+  background-color: var(--danger);
+  color: #ffffff;
+}
+
+/* --- Suppression et modification d'un produit --- */
+
+/* Les liens "Modifier" et "Supprimer" côte à côte */
+.liens-fiche {
+  display: flex;
+  gap: 14px;
+}
+
+.bouton-supprimer,
+.bouton-modifier {
+  background: none;
+  padding: 0;
+  margin: 6px 0 0 0;
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration: underline;
+}
+
+.bouton-supprimer {
+  color: var(--texte-doux);
+}
+
+.bouton-modifier {
+  color: var(--accent);
+}
+
+/* Quand il demande confirmation : en rouge et en gras */
+.bouton-supprimer.a-confirmer {
+  color: var(--danger);
+  font-weight: 700;
+}
+
+/* Le bouton "Annuler" et les autres boutons discrets, en gris */
+.bouton-secondaire {
+  background-color: var(--secondaire);
+  color: var(--texte);
+  margin-left: 8px;
+}
+
+/* Un élément caché */
+.cache {
+  display: none;
+}
+
+/* Petit texte d'explication */
+.aide {
+  font-size: 13px;
+  color: var(--texte-doux);
+  line-height: 1.5;
+}
+
+#message-import {
+  font-weight: 600;
+  color: var(--succes);
+}
+
+#message-import.erreur {
+  color: var(--danger);
+}
+
+/* --- Historique des mouvements --- */
+
+/* Une ligne de l'historique */
+.ligne-historique {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;        /* sur téléphone, passe à la ligne si trop long */
+  gap: 8px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--bordure);
+  font-size: 14px;
+}
+
+.hist-date {
+  color: var(--texte-doux);
+  min-width: 90px;
+}
+
+.hist-produit {
+  font-weight: 600;
+  flex: 1;                /* prend la place restante */
+}
+
+.hist-ecart {
+  font-weight: 600;
+  min-width: 36px;
+  text-align: right;
+}
+
+.hist-reste {
+  color: var(--texte-doux);
+  font-size: 13px;
+}
+
+/* L'étiquette du type, avec une couleur par type */
+.type-mouvement {
+  border-radius: 999px;
+  padding: 2px 10px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.type-livraison {
+  background-color: var(--succes-clair);
+  color: var(--succes);
+}
+
+.type-vente {
+  background-color: var(--accent-clair);
+  color: var(--accent);
+}
+
+.type-inventaire {
+  background-color: var(--secondaire);
+  color: var(--texte-doux);
+}
+
+/* Le bouton "Effacer l'historique" : discret, rouge quand il demande confirmation */
+#bouton-effacer-historique {
+  background-color: var(--secondaire);
+  color: var(--texte);
+  font-size: 14px;
+  padding: 8px 14px;
+}
+
+#bouton-effacer-historique.a-confirmer {
+  background-color: var(--danger);
+  color: #ffffff;
+}
+
+/* --- Navigation : menu à droite et pages --- */
+
+/* Le petit texte "Stock du bar" au-dessus du titre de la page */
+.nom-appli {
+  margin: 0;
+  font-size: 12px;
+  opacity: 0.7;
+}
+
+/* Le bouton ☰ en haut à droite */
+#bouton-menu {
+  margin: 0;
+  padding: 6px 14px;
+  font-size: 22px;
+  background-color: transparent;
+  color: var(--entete-texte);
+  border: 1px solid color-mix(in srgb, var(--entete-texte) 30%, transparent);
+}
+
+/* Le fond gris derrière le menu ouvert */
+#fond-menu {
+  position: fixed;          /* fixé à l'écran, même quand on fait défiler */
+  inset: 0;                 /* prend tout l'écran */
+  background-color: rgba(0, 0, 0, 0.4);
+  z-index: 20;
+}
+
+/* Le menu lui-même : caché à droite de l'écran */
+#menu {
+  position: fixed;
+  top: 0;
+  right: 0;
+  height: 100%;
+  width: 280px;
+  max-width: 85%;
+  background-color: var(--surface);
+  z-index: 30;              /* au-dessus du fond gris */
+  overflow-y: auto;         /* on peut faire défiler si le menu est long */
+  box-shadow: -4px 0 16px rgba(0, 0, 0, 0.15);
+  transform: translateX(100%);   /* décalé de toute sa largeur vers la droite = invisible */
+  transition: transform 0.25s;   /* glisse en douceur */
+}
+
+/* Menu ouvert : il revient à sa place */
+#menu.ouvert {
+  transform: translateX(0);
+}
+
+.menu-entete {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px;
+  font-size: 18px;
+  font-weight: 600;
+  border-bottom: 1px solid var(--bordure);
+}
+
+#bouton-fermer-menu {
+  margin: 0;
+  padding: 4px 10px;
+  background-color: var(--secondaire);
+  color: var(--texte);
+  font-size: 18px;
+}
+
+/* Les petits titres "Stock" et "Gestion" dans le menu */
+.menu-section {
+  margin: 18px 16px 4px 16px;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;    /* en majuscules */
+  letter-spacing: 0.5px;
+  color: var(--texte-doux);
+}
+
+/* Un lien du menu : toute la largeur, texte à gauche */
+.lien-menu {
+  display: flex;
+  justify-content: space-between;
+  width: calc(100% - 16px);
+  margin: 2px 8px;
+  padding: 11px 12px;
+  background-color: transparent;
+  color: var(--texte);
+  border-radius: calc(var(--rayon) * 0.6);
+  text-align: left;
+  font-size: 16px;
+  font-weight: 400;
+}
+
+/* Le lien de la page affichée */
+.lien-menu.actif {
+  background-color: var(--accent-clair);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* Le petit nombre de produits à droite d'un fournisseur */
+.nombre-menu {
+  color: var(--texte-doux);
+  font-size: 14px;
+  font-weight: 400;
+}
+
+/* --- Accueil --- */
+
+/* Les 3 chiffres clés, côte à côte */
+.grille-chiffres {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.chiffre {
+  background-color: var(--surface);
+  border: 1px solid var(--bordure);
+  border-radius: var(--rayon);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+}
+
+.chiffre .valeur {
+  font-size: 24px;
+  font-weight: 600;
+  color: var(--texte);
+}
+
+.chiffre .etiquette {
+  font-size: 12px;
+  color: var(--texte-doux);
+}
+
+/* Une ligne simple dans les listes de l'accueil */
+.ligne-accueil {
+  display: flex;
+  justify-content: space-between;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--bordure);
+  font-size: 15px;
+}
+
+.ligne-accueil:last-child {
+  border-bottom: none;
+}
+
+.ligne-accueil span:last-child {
+  font-weight: 600;
+}
+
+/* Message quand une page est vide */
+.page-vide {
+  text-align: center;
+  color: var(--texte-doux);
+  padding: 24px 0;
+}
+
+/* --- Seuil minimum et page "À commander" --- */
+
+/* Une fiche à commander : bande de couleur d'alerte à gauche */
+.fiche.a-commander {
+  border-left: 4px solid var(--alerte);
+}
+
+/* La petite étiquette "À commander" sur la fiche */
+.badge-commander {
+  display: inline-block;
+  background-color: var(--alerte-clair);
+  color: var(--alerte);
+  border-radius: 999px;
+  padding: 2px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  margin-left: 6px;
+}
+
+/* Le nombre de produits à commander, dans le menu : pastille */
+.nombre-commander {
+  background-color: var(--alerte);
+  color: #ffffff;
+  border-radius: 999px;
+  padding: 0 9px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* Pas de pastille quand il n'y a rien à commander */
+.nombre-commander:empty {
+  display: none;
+}
+
+/* Une ligne de la page "À commander" */
+.ligne-commande {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background-color: var(--surface);
+  border: 1px solid var(--bordure);
+  border-left: 4px solid var(--alerte);
+  border-radius: var(--rayon);
+  padding: 12px 16px;
+  margin-bottom: 8px;
+}
+
+.ligne-commande .nom {
+  font-weight: 600;
+  font-size: 16px;
+}
+
+.ligne-commande .etat {
+  font-size: 13px;
+  color: var(--texte-doux);
+  text-align: right;
+}
+
+/* --- Valeur du stock --- */
+
+/* La carte de la valeur, en haut de l'accueil */
+.carte-valeur {
+  text-align: center;
+}
+
+.etiquette-valeur {
+  margin: 0;
+  font-size: 14px;
+  color: var(--texte-doux);
+}
+
+/* Le grand montant */
+.montant-valeur {
+  margin: 4px 0;
+  font-size: 34px;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+/* Le prix sur une fiche produit */
+.prix-fiche {
+  color: var(--succes);
+  font-weight: 600;
+}
+
+/* --- Sauvegarde et restauration --- */
+
+/* Le rappel en haut de l'accueil */
+.rappel {
+  background-color: var(--alerte-clair);
+  border: 1px solid var(--alerte);
+  border-radius: var(--rayon);
+  padding: 12px 16px;
+  margin-bottom: 16px;
+  color: var(--alerte);
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.rappel button {
+  display: block;
+  margin-top: 8px;
+  padding: 8px 14px;
+  font-size: 14px;
+  background-color: var(--alerte);
+  color: #ffffff;
+}
+
+/* "Cache" doit gagner sur "display: block" du rappel */
+.rappel.cache {
+  display: none;
+}
+
+/* La date de la dernière sauvegarde */
+.info-sauvegarde {
+  font-weight: 600;
+  font-size: 14px;
+}
+
+/* Le petit titre "Restaurer une sauvegarde" */
+.carte h3 {
+  margin: 24px 0 4px 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+/* Le résumé de la sauvegarde choisie */
+.resume-restauration {
+  background-color: var(--fond);
+  border-radius: calc(var(--rayon) * 0.6);
+  padding: 10px;
+  font-size: 14px;
+}
+
+/* Un bouton rouge pour une action qui remplace des données */
+.bouton-danger {
+  background-color: var(--danger);
+  color: #ffffff;
+}
+
+#message-sauvegarde.erreur {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+#message-restauration {
+  font-weight: 600;
+  color: var(--succes);
+}
+
+#message-restauration.erreur {
+  color: var(--danger);
+}
+
+/* --- Récapitulatifs mensuels --- */
+
+/* L'étiquette "En cours" à côté du mois actuel */
+.badge-en-cours {
+  display: inline-block;
+  background-color: var(--accent-clair);
+  color: var(--accent);
+  border-radius: 999px;
+  padding: 2px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  margin-left: 8px;
+  vertical-align: middle;
+}
+
+/* Les 3 petits chiffres d'un récapitulatif */
+.mini-chiffres {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 8px;
+  margin: 12px 0;
+  text-align: center;
+}
+
+.mini-chiffres div {
+  background-color: var(--fond);
+  border-radius: calc(var(--rayon) * 0.6);
+  padding: 8px 4px;
+}
+
+.mini-chiffres strong {
+  display: block;
+  font-size: 18px;
+  color: var(--accent);
+}
+
+.mini-chiffres span {
+  font-size: 12px;
+  color: var(--texte-doux);
+}
+
+/* Les sous-titres dans un récapitulatif */
+.titre-partie {
+  margin: 16px 0 4px 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--texte-doux);
+}
+
+#message-recaps.erreur {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+/* --- Barre de recherche --- */
+#champ-recherche {
+  margin-bottom: 4px;
+  border: 1px solid var(--bordure);
+  border-radius: 999px;
+  padding-left: 18px;
+}
+
+/* --- Quantité suggérée et copie de la commande --- */
+
+/* Dans une ligne à commander : le nom à gauche, l'état et la suggestion à droite */
+.ligne-commande .droite {
+  text-align: right;
+}
+
+/* "Commander 2 cartons" : bien visible, dans la couleur d'alerte */
+.suggestion {
+  display: inline-block;
+  margin-top: 4px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--alerte);
+  background-color: var(--alerte-clair);
+  border-radius: 999px;
+  padding: 2px 10px;
+}
+
+/* Le bouton "Copier la commande" sous chaque fournisseur */
+.bouton-copier {
+  width: 100%;
+  margin: 4px 0 0 0;
+  padding: 11px 14px;
+  font-size: 15px;
+}
+
+#message-commande {
+  font-weight: 600;
+  color: var(--succes);
+}
+
+/* Si la copie automatique ne marche pas : le texte s'affiche pour le copier à la main */
+.texte-commande {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 120px;
+  margin-top: 8px;
+  padding: 10px;
+  font-size: 15px;
+  font-family: inherit;
+  border: 1px solid var(--bordure);
+  border-radius: calc(var(--rayon) * 0.6);
+  background-color: var(--surface);
+  color: var(--texte);
+}
+
+/* --- Mode inventaire --- */
+
+/* "34 / 92 produits comptés" */
+.avancement {
+  font-weight: 600;
+  color: var(--accent);
+}
+
+/* Une ligne : le nom et le stock de l'appli à gauche, les cases au milieu, l'écart à droite */
+.ligne-inventaire {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background-color: var(--surface);
+  border: 1px solid var(--bordure);
+  border-left: 4px solid var(--bordure);
+  border-radius: var(--rayon);
+  padding: 10px 12px;
+  margin-bottom: 8px;
+}
+
+/* Un produit déjà compté : bande verte à gauche */
+.ligne-inventaire.compte {
+  border-left-color: var(--succes);
+}
+
+.infos-inventaire {
+  flex: 1;              /* prend la place restante */
+  min-width: 0;         /* permet au nom long de passer à la ligne */
+  display: flex;
+  flex-direction: column;
+}
+
+.infos-inventaire .nom {
+  font-weight: 600;
+  font-size: 15px;
+}
+
+.infos-inventaire .stock-appli {
+  font-size: 12px;
+  color: var(--texte-doux);
+  margin-top: 2px;
+}
+
+.cases-inventaire {
+  display: flex;
+  gap: 4px;
+}
+
+/* Les petites cases où l'on tape le comptage */
+.case-inventaire {
+  width: 58px;
+  padding: 8px 4px;
+  text-align: center;
+  font-size: 16px;      /* 16 px : sinon l'iPhone zoome */
+}
+
+/* Le texte gris d'aide dans la case ("casiers", "bout.") : plus petit pour tenir en entier */
+.case-inventaire::placeholder {
+  font-size: 12px;
+}
+
+/* L'écart : "OK" en vert, "+2" dans la couleur principale, "−1" en rouge */
+.ecart {
+  min-width: 34px;
+  text-align: right;
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.ecart-ok {
+  color: var(--succes);
+}
+
+.ecart-plus {
+  color: var(--accent);
+}
+
+.ecart-moins {
+  color: var(--danger);
+}
+
+/* La barre des boutons reste collée en bas de l'écran, les deux boutons côte à côte */
+.actions-inventaire {
+  position: sticky;
+  bottom: 0;
+  background-color: var(--fond);
+  padding: 8px 0 12px 0;
+  border-top: 1px solid var(--bordure);
+  display: flex;
+  flex-wrap: wrap;      /* le message passe sur sa propre ligne */
+  gap: 8px;
+}
+
+.actions-inventaire button {
+  margin: 0;
+  padding: 10px 14px;
+  font-size: 15px;
+}
+
+#bouton-valider-inventaire,
+#bouton-enregistrer-reglage {
+  background-color: var(--succes);
+  color: #ffffff;
+}
+
+#bouton-valider-inventaire.a-confirmer,
+#bouton-effacer-inventaire.a-confirmer,
+#bouton-enregistrer-reglage.a-confirmer {
+  background-color: var(--danger);   /* rouge quand il demande confirmation */
+  color: #ffffff;
+}
+
+#message-inventaire {
+  flex-basis: 100%;     /* toute la largeur, au-dessus des boutons */
+  margin: 0;
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--succes);
+}
+
+/* Pas de message = pas de place prise */
+#message-inventaire:empty {
+  display: none;
+}
+
+/* --- Réglage rapide --- */
+
+/* Une ligne : le nom et "supprimer" en haut, les 3 cases en dessous */
+.ligne-reglage {
+  background-color: var(--surface);
+  border: 1px solid var(--bordure);
+  border-left: 4px solid var(--bordure);
+  border-radius: var(--rayon);
+  padding: 10px 12px;
+  margin-bottom: 8px;
+}
+
+/* Une ligne modifiée mais pas encore enregistrée */
+.ligne-reglage.modifie {
+  border-left-color: var(--alerte);
+}
+
+/* Un produit coché "supprimer" : bande rouge et grisé */
+.ligne-reglage.a-supprimer {
+  border-left-color: var(--danger);
+  opacity: 0.6;
+}
+
+.entete-reglage {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.entete-reglage .nom {
+  font-weight: 600;
+  font-size: 15px;
+}
+
+/* La case "Supprimer" et son texte, côte à côte */
+.case-supprimer {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--danger);
+  white-space: nowrap;
+}
+
+.case-supprimer input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+}
+
+/* Les 3 cases (seuil, idéal, prix) sur une ligne */
+.cases-reglage {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.cases-reglage label {
+  margin: 0 0 2px 0;
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--texte-doux);
+}
+
+.cases-reglage input {
+  padding: 8px 4px;
+  text-align: center;
+}
+
+#message-reglage {
+  flex-basis: 100%;
+  margin: 0;
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--succes);
+}
+
+#message-reglage.attention {
+  color: var(--alerte);   /* des changements pas encore enregistrés */
+}
+
+#message-reglage:empty {
+  display: none;
+}
+
+/* --- Mode responsable --- */
+
+/* Appli verrouillée : tout ce qui est réservé au responsable disparaît */
+body.verrouille .reserve {
+  display: none !important;
+}
+
+/* Le bouton "Responsable" / "Verrouiller" et le bouton du menu, côte à côte dans l'en-tête */
+.boutons-entete {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+#bouton-cadenas {
+  margin: 0;
+  padding: 7px 12px;
+  font-size: 14px;
+  background-color: transparent;
+  color: var(--entete-texte);
+  border: 1px solid color-mix(in srgb, var(--entete-texte) 30%, transparent);
+}
+
+/* Mode responsable ouvert : le bouton devient vert ("Verrouiller") */
+#bouton-cadenas.ouvert {
+  background-color: var(--succes);
+  border-color: var(--succes);
+  color: #ffffff;
+}
+
+/* Le bouton "cache" doit gagner sur les styles du bouton */
+#bouton-cadenas.cache {
+  display: none;
+}
+
+#message-code,
+#message-secours {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+#message-creation-code {
+  font-weight: 600;
+  color: var(--succes);
+}
+
+#message-creation-code.erreur {
+  color: var(--danger);
+}
+
+/* Le cadre qui montre le code de secours une seule fois */
+.zone-secours {
+  background-color: var(--alerte-clair);
+  border: 2px solid var(--alerte);
+  border-radius: var(--rayon);
+  padding: 12px 16px;
+  margin-top: 16px;
+}
+
+.zone-secours.cache {
+  display: none;
+}
+
+.zone-secours p {
+  margin: 4px 0;
+}
+
+/* Le code de secours en gros chiffres espacés */
+.texte-secours {
+  font-family: "Courier New", monospace;
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: 4px;
+  color: var(--texte);
+}
+
+/* Sous le bouton "Changer le code", aligné à gauche */
+#bouton-supprimer-code {
+  margin-left: 0;
+}
+
+#bouton-supprimer-code.a-confirmer {
+  background-color: var(--danger);   /* rouge quand il demande confirmation */
+  color: #ffffff;
+}
+
+/* --- Apparence (version 2.7) --- */
+
+/* Les 4 couleurs réglables, deux par ligne */
+.grille-couleurs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 12px;
+}
+
+/* Le sélecteur de couleur : un grand carré cliquable */
+input[type="color"] {
+  height: 44px;
+  padding: 4px;
+  cursor: pointer;
+}
+
+#message-apparence {
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--succes);
+}
+
+#message-apparence.attention {
+  color: var(--alerte);
+}
+
+#message-apparence:empty {
+  display: none;
+}
+
+/* --- Accueil "commandes du jour" (version 2.8) --- */
+
+/* La carte du jour : bordure de la couleur principale pour attirer l'œil */
+.carte-aujourdhui {
+  border: 2px solid var(--accent);
+}
+
+/* Le titre de la carte et la pastille du jour, côte à côte */
+.entete-carte {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.entete-carte h2 {
+  margin: 0;
+}
+
+.pastille-jour {
+  background-color: var(--accent-clair);
+  color: var(--accent);
+  border-radius: 999px;
+  padding: 2px 10px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* Une ligne : le fournisseur et le résumé à gauche, le bouton ou la pastille à droite */
+.ligne-jour {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--bordure);
+}
+
+.ligne-jour:last-child {
+  border-bottom: none;
+}
+
+.ligne-jour .nom {
+  display: block;
+  font-weight: 600;
+  font-size: 16px;
+}
+
+.ligne-jour .resume {
+  display: block;
+  font-size: 13px;
+  color: var(--texte-doux);
+}
+
+/* Le bouton "Préparer" */
+.bouton-preparer {
+  margin: 0;
+  padding: 9px 16px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+/* Les pastilles "3 produits" (à commander) et "Rien à commander" */
+.pastille-commande,
+.pastille-ok {
+  margin: 0;
+  border-radius: 999px;
+  padding: 3px 11px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.pastille-commande {
+  background-color: var(--alerte-clair);
+  color: var(--alerte);
+}
+
+.pastille-ok {
+  background-color: var(--succes-clair);
+  color: var(--succes);
+}
+
+/* Les 4 raccourcis, deux par ligne */
+.raccourcis {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.raccourci {
+  margin: 0;
+  padding: 14px 10px;
+  font-size: 15px;
+  background-color: var(--surface);
+  color: var(--texte);
+  border: 1px solid var(--bordure);
+}
+
+/* Après "Préparer", la page À commander défile jusqu'au bon fournisseur :
+   on laisse de la place pour l'en-tête collé en haut */
+.groupe {
+  scroll-margin-top: 80px;
+}
+
+/* Une ligne de l'accueil qu'on peut toucher en entier (version 2.8.1) */
+.ligne-jour.cliquable {
+  cursor: pointer;
+  margin: 0 -8px;              /* la zone touchable déborde un peu, pour le fond au toucher */
+  padding-left: 8px;
+  padding-right: 8px;
+  border-radius: calc(var(--rayon) * 0.6);
+}
+
+.ligne-jour.cliquable:active {
+  background-color: var(--accent-clair);   /* petit retour visuel quand on appuie */
+}
+
+/* --- Version 3.0 : livraison, pertes, envoi des commandes, fournisseurs --- */
+
+/* Le premier raccourci ("Tout à commander") prend toute la largeur : 1 + 2 + 2 boutons */
+.raccourcis .raccourci:first-child {
+  grid-column: span 2;
+}
+
+/* Une commande déjà envoyée : pastille "Réceptionner" dans la couleur principale */
+.pastille-attente {
+  margin: 0;
+  border-radius: 999px;
+  padding: 5px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  background-color: var(--accent-clair);
+  color: var(--accent);
+}
+
+/* Les boutons Copier / WhatsApp / SMS / E-mail, côte à côte */
+.boutons-envoi {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.boutons-envoi .bouton-copier {
+  width: auto;
+  flex: 1;
+  margin: 0;
+}
+
+/* Un lien qui ressemble à un bouton (WhatsApp, SMS, e-mail) */
+.bouton-lien {
+  flex: 1;
+  display: inline-block;
+  text-align: center;
+  text-decoration: none;
+  padding: 11px 14px;
+  font-size: 15px;
+  font-weight: 600;
+  border-radius: calc(var(--rayon) * 0.7);
+  background-color: var(--surface);
+  color: var(--accent);
+  border: 1px solid var(--accent);
+}
+
+.info-envoi {
+  font-size: 13px;
+  color: var(--accent);
+  margin: 8px 0 0 0;
+}
+
+/* Un petit bouton qui ressemble à un lien */
+.lien-discret {
+  background: none;
+  color: var(--texte-doux);
+  padding: 0;
+  margin: 0 0 0 6px;
+  font-size: 13px;
+  font-weight: 400;
+  text-decoration: underline;
+}
+
+/* Une ligne de la page Livraison */
+.ligne-livraison {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background-color: var(--surface);
+  border: 1px solid var(--bordure);
+  border-left: 4px solid var(--bordure);
+  border-radius: var(--rayon);
+  padding: 10px 12px;
+  margin-bottom: 8px;
+}
+
+/* Un produit reçu : bande verte */
+.ligne-livraison.recu {
+  border-left-color: var(--succes);
+  background-color: var(--succes-clair);
+}
+
+.zone-livraison {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.case-livraison {
+  width: 52px;
+  padding: 8px 4px;
+  text-align: center;
+  font-weight: 600;
+}
+
+.unite-livraison {
+  font-size: 12px;
+  color: var(--texte-doux);
+  min-width: 46px;
+}
+
+#message-livraison,
+#message-perte,
+#message-historique,
+#message-export,
+#message-fournisseurs {
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--succes);
+}
+
+#message-livraison {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+#message-livraison:empty {
+  display: none;
+}
+
+#message-livraison.attention {
+  color: var(--alerte);
+}
+
+#message-perte.erreur,
+#message-historique.erreur,
+#message-export.erreur,
+#message-fournisseurs.erreur {
+  color: var(--danger);
+}
+
+#bouton-valider-livraison {
+  background-color: var(--succes);
+  color: #ffffff;
+}
+
+#bouton-valider-livraison.a-confirmer,
+#bouton-annuler-mouvement.a-confirmer {
+  background-color: var(--danger);
+  color: #ffffff;
+}
+
+/* Les résultats de recherche de la page Perte */
+.resultat-perte {
+  display: block;
+  width: 100%;
+  margin: 6px 0 0 0;
+  padding: 10px 12px;
+  text-align: left;
+  font-size: 15px;
+  font-weight: 500;
+  background-color: var(--surface);
+  color: var(--texte);
+  border: 1px solid var(--bordure);
+}
+
+/* L'étiquette "Perte" dans l'historique, en rouge */
+.type-perte {
+  background-color: var(--danger-clair);
+  color: var(--danger);
+}
+
+/* La raison d'une perte dans l'historique */
+.hist-motif {
+  font-size: 12px;
+  color: var(--texte-doux);
+  font-style: italic;
+}
+
+/* Un fournisseur dans les Réglages */
+.fiche-fournisseur {
+  border: 1px solid var(--bordure);
+  border-radius: var(--rayon);
+  padding: 12px;
+  margin-bottom: 10px;
+}
+
+.fiche-fournisseur .nom {
+  font-weight: 600;
+  font-size: 16px;
+}
+
+/* Les 7 cases des jours de commande */
+.jours-commande {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+}
+
+.case-jour {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: 0;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.case-jour input {
+  width: 22px;
+  height: 22px;
+  margin: 2px 0 0 0;
+}

@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Stock du bar</title>
+  <!-- La couleur de la barre du haut du téléphone (mise à jour par app.js selon l'apparence choisie) -->
+  <meta name="theme-color" content="#ffffff">
+  <!-- Version 3.1 : pour que l'appli s'installe comme une vraie appli sur l'écran d'accueil (iPhone et Android) -->
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="icon" type="image/png" href="icone-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Stock">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="stylesheet" href="style.css">
+  <!-- Bibliothèque SheetJS : elle sait lire les fichiers Excel (.xlsx). Chargée depuis internet. -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+</head>
+<body>
+  <!-- L'EN-TÊTE : le nom de la page à gauche, le bouton responsable et le bouton du menu à droite -->
+  <header>
+    <div>
+      <p class="nom-appli"><span id="nom-etablissement">Stock du bar</span> - version 3.1</p>
+      <h1 id="titre-page">Accueil</h1>
+    </div>
+    <div class="boutons-entete">
+      <!-- "Responsable" quand l'appli est verrouillée, "Verrouiller" quand elle est ouverte.
+           Caché tant qu'aucun code n'a été créé. -->
+      <button type="button" id="bouton-cadenas" class="cache">Responsable</button>
+      <button type="button" id="bouton-menu" aria-label="Ouvrir le menu">☰</button>
+    </div>
+  </header>
+
+  <!-- LE MENU QUI GLISSE DEPUIS LA DROITE -->
+  <!-- Le fond gris derrière le menu (un clic dessus ferme le menu) -->
+  <div id="fond-menu" class="cache"></div>
+
+  <nav id="menu">
+    <div class="menu-entete">
+      <span>Menu</span>
+      <button type="button" id="bouton-fermer-menu" aria-label="Fermer le menu">✕</button>
+    </div>
+
+    <button type="button" class="lien-menu" data-page="accueil">Accueil</button>
+    <button type="button" class="lien-menu" data-page="commander">
+      <span>À commander</span><span class="nombre-commander" id="nombre-commander"></span>
+    </button>
+    <button type="button" class="lien-menu" data-page="livraison">Livraison reçue</button>
+    <button type="button" class="lien-menu" data-page="perte">Perte ou casse</button>
+
+    <p class="menu-section">Stock</p>
+    <button type="button" class="lien-menu" data-page="stock" data-fournisseur="">Tout le stock</button>
+    <!-- Un bouton par fournisseur, fabriqué par app.js -->
+    <div id="menu-fournisseurs"></div>
+
+    <p class="menu-section">Gestion</p>
+    <button type="button" class="lien-menu reserve" data-page="responsable">Espace responsable</button>
+    <!-- La classe "reserve" : visible seulement en mode responsable -->
+    <button type="button" class="lien-menu reserve" data-page="ajouter">Ajouter un produit</button>
+    <button type="button" class="lien-menu" data-page="inventaire">Faire un inventaire</button>
+    <button type="button" class="lien-menu reserve" data-page="reglage">Réglage rapide</button>
+    <button type="button" class="lien-menu reserve" data-page="recaps">Récapitulatifs</button>
+    <button type="button" class="lien-menu" data-page="historique">Historique</button>
+    <button type="button" class="lien-menu reserve" data-page="reglages">Réglages</button>
+  </nav>
+
+  <main>
+    <!-- ========== PAGE ACCUEIL (version 2.8 : les commandes du jour) ========== -->
+    <section id="page-accueil" class="page">
+      <!-- Le rappel de sauvegarde (caché s'il y a une sauvegarde récente) -->
+      <div id="rappel-sauvegarde" class="rappel cache reserve">
+        <span id="texte-rappel-sauvegarde"></span>
+        <button type="button" data-page="reglages">Faire une sauvegarde</button>
+      </div>
+
+      <!-- Les fournisseurs à commander aujourd'hui (selon leur jour de commande) -->
+      <section class="carte carte-aujourdhui">
+        <div class="entete-carte">
+          <h2>À commander aujourd'hui</h2>
+          <span class="pastille-jour" id="pastille-jour"></span>
+        </div>
+        <div id="commandes-aujourdhui"></div>
+      </section>
+
+      <!-- Le prochain jour de commande : pour anticiper -->
+      <section class="carte">
+        <h2 id="titre-prochaine">Prochaine commande</h2>
+        <div id="commandes-prochaines"></div>
+      </section>
+
+      <!-- Les fournisseurs sans jour fixe : seulement s'il y a quelque chose à leur commander -->
+      <section class="carte cache" id="carte-sans-jour">
+        <h2>Sans jour fixe</h2>
+        <div id="commandes-sans-jour"></div>
+      </section>
+
+      <!-- Les raccourcis -->
+      <div class="raccourcis">
+        <button type="button" class="raccourci" data-page="commander">Tout à commander</button>
+        <button type="button" class="raccourci" data-page="livraison">Livraison reçue</button>
+        <button type="button" class="raccourci" data-page="perte">Perte ou casse</button>
+        <button type="button" class="raccourci" data-page="inventaire">Inventaire</button>
+        <button type="button" class="raccourci" id="bouton-chercher">Chercher un produit</button>
+      </div>
+    </section>
+
+    <!-- ========== PAGE ESPACE RESPONSABLE (responsable) ========== -->
+    <section id="page-responsable" class="page cache">
+      <!-- La valeur du stock, en grand -->
+      <section class="carte carte-valeur">
+        <p class="etiquette-valeur">Valeur du stock (HTVA)</p>
+        <p class="montant-valeur" id="valeur-totale">0,00 €</p>
+        <p class="aide" id="info-valeur"></p>
+        <div id="valeur-par-fournisseur"></div>
+      </section>
+
+      <!-- Les 3 chiffres clés -->
+      <div class="grille-chiffres">
+        <div class="chiffre">
+          <span class="valeur" id="chiffre-produits">0</span>
+          <span class="etiquette">produits</span>
+        </div>
+        <div class="chiffre">
+          <span class="valeur" id="chiffre-ventes-jour">0</span>
+          <span class="etiquette">ventes aujourd'hui</span>
+        </div>
+        <div class="chiffre">
+          <span class="valeur" id="chiffre-moyenne">0</span>
+          <span class="etiquette">ventes par jour (moyenne 7 jours)</span>
+        </div>
+      </div>
+
+      <section class="carte">
+        <h2>Pertes et casse (30 derniers jours)</h2>
+        <div id="pertes-resume"></div>
+      </section>
+
+      <section class="carte">
+        <h2>Les plus vendus (7 derniers jours)</h2>
+        <div id="top-ventes"></div>
+      </section>
+
+      <section class="carte">
+        <h2>Derniers mouvements</h2>
+        <div id="derniers-mouvements"></div>
+        <button type="button" data-page="historique">Voir tout l'historique</button>
+        <button type="button" class="bouton-secondaire" data-page="recaps">Récapitulatifs</button>
+      </section>
+
+      <section class="carte">
+        <h2>Exporter</h2>
+        <p class="aide">L'état du stock aujourd'hui, produit par produit, avec la valeur : pour le comptable,
+          une assurance, ou pour garder une trace. Il faut internet pour créer le fichier.</p>
+        <button type="button" id="bouton-export-stock">Télécharger l'état du stock (Excel)</button>
+        <p id="message-export"></p>
+      </section>
+    </section>
+
+    <!-- ========== PAGE LIVRAISON REÇUE (version 3.0) ========== -->
+    <section id="page-livraison" class="page cache">
+      <p class="aide">Choisis le fournisseur, indique ce que tu as reçu avec les boutons + et −
+        (en cartons, casiers ou bouteilles, comme le fournisseur livre), puis valide : le stock est mis à jour d'un coup.</p>
+      <label for="champ-livraison-fournisseur">Fournisseur</label>
+      <select id="champ-livraison-fournisseur"></select>
+      <p id="info-livraison" class="aide"></p>
+      <button type="button" id="bouton-remplir-livraison" class="bouton-secondaire" style="margin-left: 0">Remplir avec la commande prévue</button>
+      <div id="liste-livraison"></div>
+      <!-- Les boutons restent visibles en bas de l'écran -->
+      <div class="actions-inventaire">
+        <p id="message-livraison"></p>
+        <button type="button" id="bouton-valider-livraison">Valider la livraison</button>
+        <button type="button" id="bouton-vider-livraison" class="bouton-secondaire">Tout remettre à 0</button>
+      </div>
+    </section>
+
+    <!-- ========== PAGE PERTE OU CASSE (version 3.0) ========== -->
+    <section id="page-perte" class="page cache">
+      <section class="carte">
+        <h2>Déclarer une perte</h2>
+        <p class="aide">Bouteille cassée, produit périmé, verre offert ou bu par le personnel : le noter garde le stock juste
+          et montre au responsable ce que ça coûte.</p>
+        <label for="champ-perte-recherche">Produit</label>
+        <input type="search" id="champ-perte-recherche" placeholder="Tape quelques lettres (ex. : aperol)" autocomplete="off">
+        <div id="resultats-perte"></div>
+        <p id="produit-perte-choisi" class="aide"></p>
+        <label for="champ-perte-quantite">Quantité perdue (bouteilles)</label>
+        <input type="number" id="champ-perte-quantite" inputmode="numeric" min="1" value="1">
+        <label for="champ-perte-motif">Raison</label>
+        <select id="champ-perte-motif">
+          <option>Casse</option>
+          <option>Périmé ou abîmé</option>
+          <option>Offert au client</option>
+          <option>Consommation du personnel</option>
+          <option>Autre</option>
+        </select>
+        <button type="button" id="bouton-valider-perte" class="bouton-danger">Enregistrer la perte</button>
+        <p id="message-perte"></p>
+      </section>
+
+      <section class="carte">
+        <h2>Dernières pertes</h2>
+        <div id="liste-pertes"></div>
+      </section>
+    </section>
+
+    <!-- ========== PAGE À COMMANDER ========== -->
+    <section id="page-commander" class="page cache">
+      <p class="aide">Les produits dont le stock est passé sous leur seuil minimum, ou tombé à zéro,
+        regroupés par fournisseur, avec la quantité suggérée à commander (calculée avec le stock idéal).
+        « Copier » prépare le texte à coller dans un SMS, WhatsApp ou e-mail ; si le téléphone ou l'e-mail du fournisseur
+        est réglé (Réglages > Fournisseurs), les boutons WhatsApp, SMS et E-mail l'envoient directement.</p>
+      <p id="message-commande"></p>
+      <div id="liste-commander"></div>
+    </section>
+
+    <!-- ========== PAGE STOCK (tout le stock, ou un seul fournisseur) ========== -->
+    <section id="page-stock" class="page cache">
+      <!-- La barre de recherche : filtre la liste pendant qu'on tape -->
+      <input type="search" id="champ-recherche" placeholder="Rechercher un produit (ex. : grappa, rhum, bière)" autocomplete="off">
+      <p id="compteur"></p>
+      <div id="liste-produits"></div>
+    </section>
+
+    <!-- ========== PAGE AJOUTER / MODIFIER ========== -->
+    <section id="page-ajouter" class="page cache">
+      <section class="carte">
+        <h2 id="titre-formulaire">Ajouter un produit ou du stock</h2>
+
+        <form id="formulaire-produit">
+          <label for="champ-nom">Nom du produit</label>
+          <input type="text" id="champ-nom" placeholder="Ex. : Ricard" required>
+
+          <label for="champ-categorie">Catégorie</label>
+          <select id="champ-categorie" required>
+            <option value="">-- Choisir --</option>
+            <option>Apéritifs</option>
+            <option>Spiritueux</option>
+            <option>Liqueurs</option>
+            <option>Vins</option>
+            <option>Bières</option>
+            <option>Sans alcool</option>
+            <option>Softs</option>
+            <option>Eaux</option>
+            <option>Jus</option>
+            <option>Sirops</option>
+          </select>
+
+          <label for="champ-fournisseur">Fournisseur</label>
+          <!-- La liste est remplie par app.js, à partir des fournisseurs (Réglages > Fournisseurs) -->
+          <select id="champ-fournisseur" required>
+            <option value="">-- Choisir --</option>
+          </select>
+
+          <label for="champ-contenance">Contenance (cl, facultatif)</label>
+          <input type="number" id="champ-contenance" placeholder="Ex. : 70" min="0">
+
+          <label for="champ-quantite">Quantité (bouteilles)</label>
+          <input type="number" id="champ-quantite" value="1" min="0" required>
+
+          <label for="champ-prix">Prix d'achat HTVA par bouteille, en € (facultatif)</label>
+          <input type="number" id="champ-prix" placeholder="Ex. : 15,12" min="0" step="0.01">
+
+          <label for="champ-seuil">Seuil minimum (facultatif)</label>
+          <input type="number" id="champ-seuil" placeholder="Ex. : 2 (à commander quand il en reste moins de 2)" min="0">
+          <p class="aide">Pour un produit commandé au casier ou au carton, le seuil se compte en casiers ou en cartons
+            (ex. : 2 = à commander quand il reste moins de 2 casiers). Pour un produit à la bouteille, il se compte en bouteilles.
+            Un produit à zéro est toujours à commander.</p>
+
+          <label for="champ-stock-ideal">Stock idéal (facultatif)</label>
+          <input type="number" id="champ-stock-ideal" placeholder="Ex. : 4 (la quantité à avoir après une livraison)" min="0">
+          <p class="aide">Sert à calculer la quantité à commander. Comme le seuil : en casiers ou cartons pour un produit
+            commandé au casier ou au carton, sinon en bouteilles. Vide = on commande juste de quoi repasser au-dessus du seuil.</p>
+
+          <label for="champ-type-lot">Commandé par</label>
+          <select id="champ-type-lot">
+            <option value="bouteille">Bouteille</option>
+            <option value="casier">Casier</option>
+            <option value="carton">Carton</option>
+          </select>
+
+          <label for="champ-par-casier">Nombre de bouteilles (facultatif)</label>
+          <input type="number" id="champ-par-casier" placeholder="Ex. : 24 pour un casier, 6 pour un carton ou 6 bouteilles" min="1">
+          <p class="aide">Casier ou carton : le nombre de bouteilles dedans. Bouteille : le nombre ajouté d'un coup
+            par le bouton vert (ex. : 6 = bouton « +6 bouteilles »). Laisser vide si inutile.</p>
+
+          <button type="submit" id="bouton-valider">Ajouter</button>
+          <!-- Ce bouton n'apparaît qu'en mode modification -->
+          <button type="button" id="bouton-annuler" class="bouton-secondaire cache">Annuler</button>
+        </form>
+
+        <!-- Ici s'affichera "Produit ajouté !" -->
+        <p id="message-ajout"></p>
+      </section>
+    </section>
+
+    <!-- ========== PAGE INVENTAIRE ========== -->
+    <section id="page-inventaire" class="page cache">
+      <p class="aide">Compte tes bouteilles et tape ce que tu trouves. Pour un casier ou un carton : le nombre de lots
+        complets dans la 1re case, les bouteilles en plus dans la 2e. Les produits que tu laisses vides ne changent pas.
+        Tes comptages sont gardés même si tu fermes l'appli : tu peux faire l'inventaire en plusieurs fois.</p>
+      <label for="filtre-inventaire">Afficher</label>
+      <select id="filtre-inventaire">
+        <option value="">Tous les fournisseurs</option>
+      </select>
+      <p id="avancement-inventaire" class="avancement"></p>
+      <div id="liste-inventaire"></div>
+      <!-- Les boutons restent visibles en bas de l'écran -->
+      <div class="actions-inventaire">
+        <p id="message-inventaire"></p>
+        <button type="button" id="bouton-valider-inventaire">Valider l'inventaire</button>
+        <button type="button" id="bouton-effacer-inventaire" class="bouton-secondaire">Effacer les comptages</button>
+      </div>
+    </section>
+
+    <!-- ========== PAGE RÉGLAGE RAPIDE (responsable) ========== -->
+    <section id="page-reglage" class="page cache">
+      <p class="aide">Règle le seuil, le stock idéal et le prix de plusieurs produits d'un coup, et coche ceux à supprimer
+        (seulement les produits que le bar ne commandera plus). Rien ne change tant que tu n'as pas appuyé sur « Enregistrer ».
+        Seuil et stock idéal : en casiers ou cartons pour les produits commandés ainsi, sinon en bouteilles.
+        Prix : le prix d'achat HTVA d'une bouteille.</p>
+      <label for="filtre-reglage">Afficher</label>
+      <select id="filtre-reglage">
+        <option value="">Tous les fournisseurs</option>
+      </select>
+      <div id="liste-reglage"></div>
+      <!-- Les boutons restent visibles en bas de l'écran -->
+      <div class="actions-inventaire">
+        <p id="message-reglage"></p>
+        <button type="button" id="bouton-enregistrer-reglage">Enregistrer</button>
+        <button type="button" id="bouton-annuler-reglage" class="bouton-secondaire">Annuler les changements</button>
+      </div>
+    </section>
+
+    <!-- ========== PAGE CODE RESPONSABLE ========== -->
+    <section id="page-code" class="page cache">
+      <section class="carte">
+        <h2>Mode responsable</h2>
+        <p class="aide">Tape le code responsable pour modifier les produits, voir les prix et accéder aux réglages.</p>
+        <label for="champ-code">Code</label>
+        <input type="password" id="champ-code" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="4 chiffres">
+        <button type="button" id="bouton-deverrouiller">Déverrouiller</button>
+        <p id="message-code" class="erreur"></p>
+
+        <h3>Code oublié ?</h3>
+        <p class="aide">Tape le code de secours (8 chiffres, noté sur papier lors de la création du code),
+          puis choisis un nouveau code. Les données ne changent pas.</p>
+        <label for="champ-secours">Code de secours</label>
+        <input type="password" id="champ-secours" inputmode="numeric" maxlength="9" autocomplete="off" placeholder="8 chiffres">
+        <label for="champ-nouveau-code-secours">Nouveau code (4 chiffres)</label>
+        <input type="password" id="champ-nouveau-code-secours" inputmode="numeric" maxlength="4" autocomplete="off">
+        <button type="button" id="bouton-reinitialiser-code">Changer le code</button>
+        <p id="message-secours" class="erreur"></p>
+      </section>
+    </section>
+
+    <!-- ========== PAGE RÉCAPITULATIFS ========== -->
+    <section id="page-recaps" class="page cache">
+      <p class="aide">Un récapitulatif est créé et rangé automatiquement pour chaque mois terminé,
+        à la première ouverture de l'appli le mois suivant. Le mois en cours est calculé en direct.
+        Tu peux télécharger chaque récapitulatif en fichier Excel (il faut internet pour ça).</p>
+      <p id="message-recaps"></p>
+      <div id="liste-recaps"></div>
+    </section>
+
+    <!-- ========== PAGE HISTORIQUE ========== -->
+    <section id="page-historique" class="page cache">
+      <section class="carte">
+        <label for="filtre-historique">Afficher</label>
+        <select id="filtre-historique">
+          <option value="Tous">Tous les mouvements</option>
+          <option value="Livraison">Livraisons</option>
+          <option value="Vente">Ventes</option>
+          <option value="Perte">Pertes et casse</option>
+          <option value="Inventaire">Inventaires (corrections)</option>
+        </select>
+
+        <!-- Version 3.0 : annuler une erreur (un + ou un − de trop) -->
+        <button type="button" id="bouton-annuler-mouvement" class="bouton-secondaire" style="margin-left: 0">Annuler le dernier mouvement</button>
+        <p id="message-historique"></p>
+
+        <p id="info-historique" class="aide"></p>
+        <div id="liste-historique"></div>
+
+        <button type="button" id="bouton-effacer-historique" class="reserve">Effacer l'historique</button>
+      </section>
+    </section>
+
+    <!-- ========== PAGE RÉGLAGES ========== -->
+    <section id="page-reglages" class="page cache">
+      <section class="carte">
+        <h2>Mode responsable</h2>
+        <p class="aide">Avec un code, les employés peuvent seulement compter, vendre (−), recevoir (+), faire l'inventaire
+          et préparer les commandes. Les prix, la valeur du stock, les modifications, les suppressions et les réglages
+          demandent le code. L'appli se verrouille toute seule après 10 minutes sans utilisation.</p>
+        <p id="etat-code" class="info-sauvegarde"></p>
+
+        <!-- Créer ou changer le code -->
+        <label for="champ-code-creation" id="label-code-creation">Choisis un code à 4 chiffres</label>
+        <input type="password" id="champ-code-creation" inputmode="numeric" maxlength="4" autocomplete="off">
+        <label for="champ-code-confirmation">Retape le même code</label>
+        <input type="password" id="champ-code-confirmation" inputmode="numeric" maxlength="4" autocomplete="off">
+        <button type="button" id="bouton-creer-code">Créer le code</button>
+        <button type="button" id="bouton-supprimer-code" class="bouton-secondaire cache">Supprimer le code</button>
+        <p id="message-creation-code"></p>
+
+        <!-- Le code de secours : affiché UNE seule fois, juste après la création -->
+        <div id="zone-secours" class="zone-secours cache">
+          <p>Ton code de secours :</p>
+          <p id="texte-secours" class="texte-secours"></p>
+          <p class="aide">Note-le sur papier et donne-le à ton patron. Il ne sera plus jamais affiché.
+            Il sert à choisir un nouveau code si quelqu'un oublie le code responsable.</p>
+          <button type="button" id="bouton-secours-note">Je l'ai noté</button>
+        </div>
+      </section>
+
+      <section class="carte">
+        <h2>Apparence</h2>
+        <p class="aide">Adapte les couleurs de l'appli à l'établissement. Chaque changement s'applique tout de suite,
+          sur cet appareil, et est gardé dans les sauvegardes. Les couleurs du vert (livraisons) et du rouge
+          (stock à zéro, suppressions) ne changent pas, pour rester faciles à reconnaître.</p>
+
+        <label for="champ-nom-etablissement">Nom affiché en haut de l'écran</label>
+        <input type="text" id="champ-nom-etablissement" maxlength="40" placeholder="Ex. : Natalia Tella">
+
+        <label for="champ-style">Style de départ</label>
+        <select id="champ-style"></select>
+
+        <div class="grille-couleurs">
+          <div>
+            <label for="couleur-accent">Couleur principale</label>
+            <input type="color" id="couleur-accent">
+          </div>
+          <div>
+            <label for="couleur-entete">En-tête</label>
+            <input type="color" id="couleur-entete">
+          </div>
+          <div>
+            <label for="couleur-fond">Fond de page</label>
+            <input type="color" id="couleur-fond">
+          </div>
+          <div>
+            <label for="couleur-alerte">À commander</label>
+            <input type="color" id="couleur-alerte">
+          </div>
+        </div>
+
+        <label for="champ-arrondi">Coins</label>
+        <select id="champ-arrondi">
+          <option value="4px">Carrés</option>
+          <option value="10px">Légèrement arrondis</option>
+          <option value="14px">Arrondis</option>
+          <option value="20px">Très arrondis</option>
+        </select>
+
+        <p id="message-apparence"></p>
+        <button type="button" id="bouton-apparence-defaut" class="bouton-secondaire" style="margin-left: 0">Revenir au style d'origine</button>
+      </section>
+
+      <section class="carte">
+        <h2>Fournisseurs</h2>
+        <p class="aide">Les jours de commande règlent l'accueil (« À commander aujourd'hui »). Avec le téléphone ou l'e-mail,
+          la page À commander propose d'envoyer la commande en un clic par WhatsApp, SMS ou e-mail.
+          Chaque changement est enregistré tout de suite.</p>
+        <div id="liste-fournisseurs-reglage"></div>
+        <label for="champ-nouveau-fournisseur">Ajouter un fournisseur</label>
+        <input type="text" id="champ-nouveau-fournisseur" maxlength="40" placeholder="Ex. : Colruyt">
+        <button type="button" id="bouton-ajouter-fournisseur">Ajouter le fournisseur</button>
+        <p id="message-fournisseurs"></p>
+      </section>
+
+      <section class="carte">
+        <h2>Sauvegarde</h2>
+        <p class="aide">Enregistre tout (produits, quantités, seuils, prix, historique, récapitulatifs, apparence, fournisseurs) dans un fichier.
+          Garde ce fichier en lieu sûr : envoie-le-toi par e-mail ou mets-le dans ton Drive.
+          Il sert aussi à passer les données d'un appareil à l'autre.</p>
+        <p id="info-sauvegarde" class="info-sauvegarde"></p>
+        <button type="button" id="bouton-sauvegarder">Télécharger une sauvegarde</button>
+        <p id="message-sauvegarde"></p>
+
+        <h3>Restaurer une sauvegarde</h3>
+        <p class="aide">Remplace TOUTES les données de cet appareil par celles d'un fichier de sauvegarde.</p>
+        <input type="file" id="champ-restauration" accept=".json,application/json">
+
+        <!-- Cette zone n'apparaît qu'après avoir choisi un fichier -->
+        <div id="zone-confirmation-restauration" class="cache">
+          <p id="resume-restauration" class="resume-restauration"></p>
+          <button type="button" id="bouton-confirmer-restauration" class="bouton-danger">Remplacer mes données</button>
+          <button type="button" id="bouton-annuler-restauration" class="bouton-secondaire">Annuler</button>
+        </div>
+        <p id="message-restauration"></p>
+      </section>
+
+      <section class="carte">
+        <h2>Importer depuis Excel</h2>
+        <p class="aide">Choisis ton fichier Stock_bar.xlsx. Les onglets « Produits » et « Brasserie » sont lus.
+          Les nouveaux produits sont ajoutés ; ceux qui existent déjà sont mis à jour, sans toucher à leur quantité.</p>
+        <input type="file" id="champ-fichier" accept=".xlsx">
+        <p id="message-import"></p>
+      </section>
+
+      <section class="carte">
+        <h2>Remise à zéro</h2>
+        <p class="aide">Met la quantité de tous les produits à 0, pour recommencer un inventaire complet.
+          Les produits restent dans la liste.</p>
+        <button type="button" id="bouton-reinitialiser">Remettre tout le stock à zéro</button>
+      </section>
+
+      <p id="info-enregistrement" class="aide">Les changements sont enregistrés automatiquement sur cet appareil.</p>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
