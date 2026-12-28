@@ -22,7 +22,7 @@
   <!-- L'EN-TÊTE : le nom de la page à gauche, le bouton responsable et le bouton du menu à droite -->
   <header>
     <div>
-      <p class="nom-appli"><span id="nom-etablissement">Stock du bar</span> - version 3.2</p>
+      <p class="nom-appli"><span id="nom-etablissement">Stock du bar</span> - version 3.3</p>
       <h1 id="titre-page">Accueil</h1>
     </div>
     <div class="boutons-entete">
@@ -456,6 +456,27 @@
 
         <p id="message-apparence"></p>
         <button type="button" id="bouton-apparence-defaut" class="bouton-secondaire" style="margin-left: 0">Revenir au style d'origine</button>
+      </section>
+
+      <section class="carte">
+        <h2>Coordonnées (signature des commandes)</h2>
+        <p class="aide">Ces informations sont ajoutées en bas de chaque commande envoyée aux fournisseurs,
+          sous le nom affiché. Toutes les cases sont facultatives : une case vide n'apparaît pas.</p>
+
+        <label for="champ-adresse">Adresse de livraison</label>
+        <input type="text" id="champ-adresse" maxlength="120" placeholder="Ex. : Rue de l'Église 1, 4130 Esneux">
+
+        <label for="champ-telephone-etablissement">Téléphone</label>
+        <input type="tel" id="champ-telephone-etablissement" maxlength="30" placeholder="Ex. : 04 123 45 67">
+
+        <label for="champ-email-etablissement">E-mail</label>
+        <input type="email" id="champ-email-etablissement" maxlength="80" placeholder="Ex. : contact@restaurant.be">
+
+        <label for="champ-tva">Numéro de TVA</label>
+        <input type="text" id="champ-tva" maxlength="30" placeholder="Ex. : BE 0123.456.789">
+
+        <p class="aide" style="margin-top: 12px">Aperçu de la signature :</p>
+        <pre id="apercu-signature" style="white-space: pre-wrap; font-family: inherit; margin: 0; padding: 10px; border: 1px solid var(--bordure); border-radius: var(--rayon); background: var(--fond)"></pre>
       </section>
 
       <section class="carte">
