@@ -529,7 +529,12 @@ function nettoyerApparence(donnees) {
     fond: base.fond,
     alerte: base.alerte,
     rayon: base.rayon,
-    nom: NOM_PAR_DEFAUT
+    nom: NOM_PAR_DEFAUT,
+    // Version 3.3 : les coordonnées mises en bas des commandes (toutes facultatives)
+    adresse: "",
+    telephone: "",
+    tva: "",
+    emailEtablissement: ""
   };
   if (!donnees || typeof donnees !== "object") {
     return propre;
@@ -549,6 +554,11 @@ function nettoyerApparence(donnees) {
   if (typeof donnees.nom === "string" && donnees.nom.trim() !== "") {
     propre.nom = donnees.nom.trim().slice(0, 40);
   }
+  CHAMPS_COORDONNEES.forEach(function (element) {
+    if (typeof donnees[element.cle] === "string") {
+      propre[element.cle] = donnees[element.cle].trim().slice(0, element.max);
+    }
+  });
   return propre;
 }
 
@@ -673,6 +683,9 @@ function afficherApparence() {
   couleurFond.value = apparence.fond;
   couleurAlerte.value = apparence.alerte;
   champArrondi.value = apparence.rayon;
+  CHAMPS_COORDONNEES.forEach(function (element) {
+    document.getElementById(element.id).value = apparence[element.cle];
+  });  afficherApercuSignature();
 }
 
 // Choisir un style de départ : ses 4 couleurs et son arrondi remplacent les réglages actuels
@@ -717,12 +730,32 @@ champNomEtablissement.addEventListener("input", function () {
   apparence.nom = champNomEtablissement.value.trim().slice(0, 40) || NOM_PAR_DEFAUT;
   enregistrerApparence();
   appliquerApparence();
+  afficherApercuSignature();
 });
 
-// Revenir au style d'origine (le nom affiché est gardé)
+// Les coordonnées : enregistrées à chaque lettre tapée
+CHAMPS_COORDONNEES.forEach(function (element) {
+  document.getElementById(element.id).addEventListener("input", function (evenement) {
+    apparence[element.cle] = evenement.target.value.trim().slice(0, element.max);
+    enregistrerApparence();
+    afficherApercuSignature();
+  });
+});
+
+// L'aperçu de la signature sous les cases
+function afficherApercuSignature() {
+  const zone = document.getElementById("apercu-signature");
+  const signature = signatureCommande().trim();
+  zone.textContent = signature || "(aucune signature : remplis au moins le nom ou une case)";
+}
+
+// Revenir au style d'origine (le nom affiché et les coordonnées sont gardés)
 document.getElementById("bouton-apparence-defaut").addEventListener("click", function () {
-  const nom = apparence.nom;
-  apparence = nettoyerApparence({ nom: nom });
+  const garde = { nom: apparence.nom };
+  CHAMPS_COORDONNEES.forEach(function (element) {
+    garde[element.cle] = apparence[element.cle];
+  });
+  apparence = nettoyerApparence(garde);
   enregistrerApparence();
   appliquerApparence();
   afficherApparence();
