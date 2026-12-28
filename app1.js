@@ -38,6 +38,16 @@ const CLE_INVENTAIRE = "stock-bar-inventaire-en-cours";   // les comptages de l'
 const CLE_CODE = "stock-bar-code-responsable";            // le code responsable (4 chiffres)
 const CLE_SECOURS = "stock-bar-code-secours";             // le code de secours (8 chiffres)
 const CLE_APPARENCE = "stock-bar-apparence";              // les couleurs et le nom choisis dans Réglages
+
+// Les coordonnées de l'établissement (Réglages > Coordonnées) : la clé enregistrée,
+// la case de la page Réglages et la longueur maximale
+const CHAMPS_COORDONNEES = [
+  { cle: "adresse", id: "champ-adresse", max: 120 },
+  { cle: "telephone", id: "champ-telephone-etablissement", max: 30 },
+  { cle: "tva", id: "champ-tva", max: 30 },
+  { cle: "emailEtablissement", id: "champ-email-etablissement", max: 80 }
+];
+
 const MAX_MOUVEMENTS = 3000;   // au-delà, on oublie les plus anciens (la mémoire du navigateur est limitée)
 
 // Lire une donnée enregistrée. S'il n'y a rien, on renvoie la valeur "parDefaut".
@@ -842,7 +852,41 @@ function texteCommande(nomFournisseur) {
   return "Bonjour,\n\n" +
     "Voici la commande " + (etablissement ? "pour " + etablissement : "de notre établissement") + " :\n\n" +
     lignes.join("\n") + "\n\n" +
-    ("Merci d'avance et bonne journée !\n" + etablissement).trim();
+    "Merci d'avance et bonne journée !" +
+    signatureCommande();
+}
+
+// Version 3.3 : la signature en bas de la commande, avec les coordonnées remplies dans Réglages.
+// Exemple :
+//   Natalia Tella
+//   Rue ..., 4130 Esneux
+//   Tél. : 04 ...
+//   TVA : BE ...
+// Les lignes vides sont simplement oubliées. Rien de rempli = pas de signature.
+function signatureCommande() {
+  const lignes = [];
+  const etablissement = nomEtablissementPourMessage();
+  if (etablissement) {
+    lignes.push(etablissement);
+  }
+  if (apparence.adresse) {
+    lignes.push(apparence.adresse);
+  }
+  if (apparence.telephone) {
+    lignes.push("Tél. : " + apparence.telephone);
+  }
+  if (apparence.emailEtablissement) {
+    lignes.push("E-mail : " + apparence.emailEtablissement);
+  }
+  if (apparence.tva) {
+    lignes.push("TVA : " + apparence.tva);
+  }
+  if (lignes.length === 0) {
+    return "";
+  }
+  // Une ligne vide entre "Merci..." et le nom quand il y a des coordonnées, pour aérer
+  const espace = lignes.length > 1 ? "\n\n" : "\n";
+  return espace + lignes.join("\n");
 }
 
 // Le nom de l'établissement pour les messages (vide si le nom n'a pas été réglé)
