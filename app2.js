@@ -534,7 +534,9 @@ function nettoyerApparence(donnees) {
     adresse: "",
     telephone: "",
     tva: "",
-    emailEtablissement: ""
+    emailEtablissement: "",
+    // Version 3.4 : on peut couper la signature (si Gmail ajoute déjà la sienne)
+    signatureActive: true
   };
   if (!donnees || typeof donnees !== "object") {
     return propre;
@@ -559,6 +561,9 @@ function nettoyerApparence(donnees) {
       propre[element.cle] = donnees[element.cle].trim().slice(0, element.max);
     }
   });
+  if (donnees.signatureActive === false) {
+    propre.signatureActive = false;
+  }
   return propre;
 }
 
@@ -685,7 +690,8 @@ function afficherApparence() {
   champArrondi.value = apparence.rayon;
   CHAMPS_COORDONNEES.forEach(function (element) {
     document.getElementById(element.id).value = apparence[element.cle];
-  });  afficherApercuSignature();
+  });
+  document.getElementById("case-signature").checked = apparence.signatureActive;  afficherApercuSignature();
 }
 
 // Choisir un style de départ : ses 4 couleurs et son arrondi remplacent les réglages actuels
@@ -742,16 +748,27 @@ CHAMPS_COORDONNEES.forEach(function (element) {
   });
 });
 
+// L'interrupteur "Ajouter la signature en bas des commandes"
+document.getElementById("case-signature").addEventListener("change", function (evenement) {
+  apparence.signatureActive = evenement.target.checked;
+  enregistrerApparence();
+  afficherApercuSignature();
+});
+
 // L'aperçu de la signature sous les cases
 function afficherApercuSignature() {
   const zone = document.getElementById("apercu-signature");
   const signature = signatureCommande().trim();
-  zone.textContent = signature || "(aucune signature : remplis au moins le nom ou une case)";
+  if (!apparence.signatureActive) {
+    zone.textContent = "(signature désactivée : c'est la signature de ta messagerie qui sera utilisée)";
+  } else {
+    zone.textContent = signature || "(aucune signature : remplis au moins le nom ou une case)";
+  }
 }
 
 // Revenir au style d'origine (le nom affiché et les coordonnées sont gardés)
 document.getElementById("bouton-apparence-defaut").addEventListener("click", function () {
-  const garde = { nom: apparence.nom };
+  const garde = { nom: apparence.nom, signatureActive: apparence.signatureActive };
   CHAMPS_COORDONNEES.forEach(function (element) {
     garde[element.cle] = apparence[element.cle];
   });
