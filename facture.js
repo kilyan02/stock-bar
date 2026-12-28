@@ -374,6 +374,33 @@ function fournisseurDeLaFacture(lignesDeTexte) {
   return trouve ? trouve.nom : "";
 }
 
+// Retrouver une correction retenue. Sur une photo, la même ligne n'est jamais lue exactement
+// pareil (petites erreurs autour du nom) : on accepte donc une correction dont au moins 70 %
+// des mots se retrouvent dans la ligne. Ex. : "tralcio rosso" → "Vin du patron rosé".
+function correspondanceDe(nom, ligne, correspondances) {
+  if (correspondances[nom]) {
+    return correspondances[nom];
+  }
+  const motsLigne = motsImportants(ligne);
+  let meilleur = null;
+  let meilleurePart = 0;
+  Object.keys(correspondances).forEach(function (cle) {
+    const motsCle = motsImportants(cle);
+    if (motsCle.length === 0 || (motsCle.length === 1 && motsCle[0].length < 5)) {
+      return;   // trop court pour être sûr
+    }
+    const trouves = motsCle.filter(function (mot) {
+      return motsLigne.some(function (m) { return motsProches(m, mot); });
+    }).length;
+    const part = trouves / motsCle.length;
+    if (part >= 0.7 && part > meilleurePart) {
+      meilleurePart = part;
+      meilleur = correspondances[cle];
+    }
+  });
+  return meilleur;
+}
+
 // Transformer les lignes de texte en lignes de facture
 function analyserLignes(lignesDeTexte) {
   const correspondances = charger(CLE_CORRESPONDANCES, {});
@@ -388,12 +415,13 @@ function analyserLignes(lignesDeTexte) {
     const nombres = nombresDeLaLigne(ligne);
     const qp = quantiteEtPrix(nombres, ligne);
     // Les lignes d'en-tête et de pied de facture ne sont jamais des articles
+    const corrige = correspondanceDe(nom, ligne, correspondances);
     if (/\b(tva|btw|total|iban|bic|paiement|communication|facture|client|tel|t[ée]l[ée]phone|date|poids|page)\b/i.test(ligne) &&
-        !correspondances[nom]) {
+        !corrige) {
       return;
     }
     // 1. Une ligne déjà corrigée une fois précédente : on la reconnaît à coup sûr
-    let produit = correspondances[nom] ? produits.find(function (p) { return p.nom === correspondances[nom]; }) : null;
+    let produit = corrige ? produits.find(function (p) { return p.nom === corrige; }) : null;
     // 2. Sinon, le produit qui ressemble le plus
     if (!produit) {
       produit = produitLePlusProche(ligne, compteMots);
@@ -403,7 +431,7 @@ function analyserLignes(lignesDeTexte) {
     if (!produit && !qp.sur) {
       return;
     }
-    if (produit && qp.quantite === 0 && !correspondances[nom]) {
+    if (produit && qp.quantite === 0 && !corrige) {
       return;   // un nom de produit sans quantité : sans doute un titre ou une remarque
     }
     resultat.lignes.push({
