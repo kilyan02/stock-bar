@@ -1494,3 +1494,25 @@ input[type="color"] {
   height: 22px;
   margin: 2px 0 0 0;
 }
+
+/* Version 4.0 : la synchronisation en ligne */
+#etat-synchro {
+  opacity: 0.85;
+}
+
+#message-synchro {
+  font-weight: 600;
+  font-size: 14px;
+}
+
+#message-synchro.succes {
+  color: var(--succes);
+}
+
+#message-synchro.attention {
+  color: var(--danger);
+}
+
+#message-synchro:empty {
+  display: none;
+}
