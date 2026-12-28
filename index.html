@@ -22,7 +22,7 @@
   <!-- L'EN-TÊTE : le nom de la page à gauche, le bouton responsable et le bouton du menu à droite -->
   <header>
     <div>
-      <p class="nom-appli"><span id="nom-etablissement">Stock du bar</span> - version 4.0<span id="etat-synchro"></span></p>
+      <p class="nom-appli"><span id="nom-etablissement">Stock du bar</span> - version 4.1<span id="etat-synchro"></span></p>
       <h1 id="titre-page">Accueil</h1>
     </div>
     <div class="boutons-entete">
@@ -160,6 +160,26 @@
 
     <!-- ========== PAGE LIVRAISON REÇUE (version 3.0) ========== -->
     <section id="page-livraison" class="page cache">
+      <!-- Version 4.1 : lire une facture (photo ou PDF) pour remplir la livraison toute seule -->
+      <section class="carte">
+        <h2>Lire une facture</h2>
+        <p class="aide">Choisis le PDF reçu par e-mail (le plus fiable) ou prends la facture en photo (bien à plat,
+          bien éclairée). L'appli lit les produits, les quantités et les prix, puis te les montre pour vérification
+          avant de les ajouter. Elle retient tes corrections : chaque facture est mieux reconnue que la précédente.</p>
+        <button type="button" id="bouton-lire-facture" style="margin-left: 0">Lire une facture (photo ou PDF)</button>
+        <input type="file" id="champ-fichier-facture" accept="image/*,application/pdf" class="cache">
+        <p id="message-facture"></p>
+        <div id="zone-facture" class="cache">
+          <div id="liste-facture"></div>
+          <label class="ligne-case" style="display: flex; gap: 10px; align-items: flex-start; font-weight: normal">
+            <input type="checkbox" id="case-prix-facture" checked style="width: auto; margin-top: 3px">
+            <span>Mettre à jour les prix d'achat avec ceux de la facture</span>
+          </label>
+          <button type="button" id="bouton-valider-facture">Ajouter au stock</button>
+          <button type="button" id="bouton-annuler-facture" class="bouton-secondaire">Annuler</button>
+        </div>
+      </section>
+
       <p class="aide">Choisis le fournisseur, indique ce que tu as reçu avec les boutons + et −
         (en cartons, casiers ou bouteilles, comme le fournisseur livre), puis valide : le stock est mis à jour d'un coup.</p>
       <label for="champ-livraison-fournisseur">Fournisseur</label>
@@ -570,5 +590,6 @@
   <!-- La bibliothèque Supabase (synchronisation en ligne), puis notre code de synchronisation -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js"></script>
   <script src="synchro.js"></script>
+  <script src="facture.js"></script>
 </body>
 </html>
