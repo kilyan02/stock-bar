@@ -11,7 +11,7 @@
 // tous les fichiers du site, puis on recharge la page : la nouvelle version s'affiche.
 // Les données ne sont pas touchées (elles sont dans l'appareil et en ligne, pas dans ces fichiers).
 
-const VERSION_APPLI = "4.1.1";
+const VERSION_APPLI = "4.1.2";
 
 // Tous les fichiers du site à retélécharger
 const FICHIERS_DU_SITE = ["./", "index.html", "style.css", "app1.js", "app2.js", "app3.js",

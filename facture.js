@@ -188,19 +188,22 @@ function chargerImage(fichier) {
 // ---------------------------------------------------------------------
 // 2. COMPRENDRE LES LIGNES : quel produit, combien, quel prix
 // ---------------------------------------------------------------------
-// Les nombres d'une ligne, avec leur position. "12,50" devient 12.5.
+// Les nombres d'une ligne, avec leur position. "12,50" devient 12.5 ; "1.234,56" devient 1234.56.
 // On ignore ceux qui font partie d'un nom : "75cl", "1,5 L", "37,5 cl", "12 ans", "0,0 %", les années.
 function nombresDeLaLigne(ligne) {
+  // Erreurs de lecture fréquentes sur une photo : "@" ou "O" à la place d'un zéro ("@.63" → "0.63")
+  const propre = ligne.replace(/[@Oo](?=[.,]\d)/g, "0").replace(/(\d)[@O](?=\d)/g, "$10");
   const nombres = [];
-  const motif = /(\d{1,3}(?:[ .]\d{3})*(?:[.,]\d{1,3})?|\d+(?:[.,]\d{1,3})?)(\s*(?:cl|ml|l|ltr|ans|%|x\b|°))?/gi;
+  const motif = /(\d{1,3}(?:\.\d{3})+,\d{1,2}|\d+(?:[.,]\d{1,3})?)(\s*(?:cl|c1|ml|l|ltr|kg|g|ans|%|x\b|°))?/gi;
   let trouve;
-  while ((trouve = motif.exec(ligne)) !== null) {
+  while ((trouve = motif.exec(propre)) !== null) {
     if (trouve[2]) {
-      continue;   // suivi d'une unité : c'est une contenance, pas une quantité ni un prix
+      continue;   // suivi d'une unité : c'est une contenance ou un poids, pas une quantité ni un prix
     }
     const brut = trouve[1];
-    const valeur = Number(brut.replace(/[ .](?=\d{3}\b)/g, "").replace(",", "."));
-    const estDecimal = /[.,]\d{1,3}$/.test(brut) && !/[ .]\d{3}$/.test(brut);
+    const avecMilliers = /\.\d{3},/.test(brut);   // "1.234,56"
+    const valeur = Number(avecMilliers ? brut.replace(/\./g, "").replace(",", ".") : brut.replace(",", "."));
+    const estDecimal = /[.,]\d{1,3}$/.test(brut);
     if (!estDecimal && valeur >= 1900 && valeur <= 2100) {
       continue;   // une année (millésime, date)
     }
@@ -209,27 +212,62 @@ function nombresDeLaLigne(ligne) {
   return nombres;
 }
 
-// Trouver la quantité et le prix dans les nombres d'une ligne.
-// Le plus sûr : trois nombres tels que quantité × prix = total (ex. : 6 × 8,50 = 51,00).
-function quantiteEtPrix(nombres) {
+// Sur certaines factures (Avina), la quantité est suivie d'une barre : "6 |_| 7.28 0.63 7.91 47.46"
+function quantiteAvantBarre(ligne) {
+  const trouve = /(?:^|\s)(\d{1,3})\s*\|/.exec(ligne);
+  return trouve ? Number(trouve[1]) : 0;
+}
+
+// Deux montants presque égaux (à 1 % ou 5 centimes près : les arrondis et les erreurs de lecture)
+function presqueEgaux(a, b) {
+  return Math.abs(a - b) <= Math.max(0.05, Math.abs(b) * 0.01);
+}
+
+// Trouver la quantité et le prix dans une ligne. "sur" = vérifié par quantité × prix = total.
+function quantiteEtPrix(nombres, ligne) {
+  const decimaux = nombres.filter(function (n) { return n.decimal && n.valeur > 0; });
+  // 1. Trois nombres tels que quantité × prix = total (ex. : 6 × 8,50 = 51,00)
   for (let i = 0; i < nombres.length; i++) {
+    const q = nombres[i].valeur;
+    if (!Number.isInteger(q) || q < 1 || q > 999 || nombres[i].decimal) {
+      continue;
+    }
     for (let j = i + 1; j < nombres.length; j++) {
       for (let k = j + 1; k < nombres.length; k++) {
-        const q = nombres[i].valeur;
-        const p = nombres[j].valeur;
-        const t = nombres[k].valeur;
-        if (q >= 1 && q <= 999 && Number.isInteger(q) && p > 0 && Math.abs(q * p - t) <= Math.max(0.05, t * 0.01)) {
-          return { quantite: q, prix: p, sur: true };
+        if (nombres[j].decimal && nombres[k].decimal && nombres[j].valeur > 0 &&
+            presqueEgaux(q * nombres[j].valeur, nombres[k].valeur)) {
+          return { quantite: q, prix: nombres[j].valeur, sur: true };
         }
       }
     }
   }
-  // Sinon : la quantité est le dernier nombre entier avant le premier prix (nombre à virgule)
+  // 2. La quantité écrite avant une barre "|" : on cherche le prix qui donne le total
+  const avantBarre = quantiteAvantBarre(ligne);
+  if (avantBarre > 0) {
+    for (let j = 0; j < decimaux.length; j++) {
+      for (let k = j + 1; k < decimaux.length; k++) {
+        if (presqueEgaux(avantBarre * decimaux[j].valeur, decimaux[k].valeur)) {
+          return { quantite: avantBarre, prix: decimaux[j].valeur, sur: true };
+        }
+      }
+    }
+  }
+  // 3. Un total divisé par un prix qui donne un nombre entier (la quantité a été mal lue)
+  for (let j = decimaux.length - 2; j >= 0; j--) {
+    for (let k = decimaux.length - 1; k > j; k--) {
+      const rapport = decimaux[k].valeur / decimaux[j].valeur;
+      const arrondi = Math.round(rapport);
+      if (arrondi >= 2 && arrondi <= 999 && Math.abs(rapport - arrondi) <= 0.01 * arrondi) {
+        return { quantite: arrondi, prix: decimaux[j].valeur, sur: true };
+      }
+    }
+  }
+  // 4. Sinon : la quantité avant la barre, ou le dernier nombre entier avant le premier prix
   const premierPrix = nombres.findIndex(function (n) { return n.decimal; });
   const avant = premierPrix === -1 ? nombres : nombres.slice(0, premierPrix);
   const entiers = avant.filter(function (n) { return Number.isInteger(n.valeur) && n.valeur >= 1 && n.valeur <= 999; });
   return {
-    quantite: entiers.length ? entiers[entiers.length - 1].valeur : 0,
+    quantite: avantBarre || (entiers.length ? entiers[entiers.length - 1].valeur : 0),
     prix: premierPrix === -1 ? 0 : nombres[premierPrix].valeur,
     sur: false
   };
@@ -257,11 +295,39 @@ function motsImportants(texte) {
 // Le produit qui ressemble le plus à une ligne de facture (ou null).
 // Score = part des mots importants du produit qu'on retrouve dans la ligne.
 // Un mot coupé ou mal lu (ex. "Valpolicela") compte quand même s'il commence pareil.
-function produitLePlusProche(ligne) {
+// La contenance écrite sur la ligne, en cl : "75CL" → 75, "37.5 Cl" → 37.5, "1,5 L" → 150 (0 si absente)
+function contenanceDeLaLigne(ligne) {
+  const trouve = /(\d+(?:[.,]\d+)?)\s*(cl|c1|l)\b/i.exec(ligne);
+  if (!trouve) {
+    return 0;
+  }
+  const valeur = Number(trouve[1].replace(",", "."));
+  return /^l$/i.test(trouve[2]) ? valeur * 100 : valeur;
+}
+
+// Combien de produits contiennent chaque mot : un mot présent dans un seul produit
+// ("amongae", "kriya", "saracena") suffit à le reconnaître
+function compterMotsDesProduits() {
+  const compte = {};
+  produits.forEach(function (produit) {
+    new Set(motsImportants(produit.nom)).forEach(function (mot) {
+      compte[mot] = (compte[mot] || 0) + 1;
+    });
+  });
+  return compte;
+}
+
+// Deux mots qui se ressemblent assez (un mot mal lu ou abrégé compte quand même)
+function motsProches(a, b) {
+  return a === b || (a.length >= 5 && b.length >= 5 && (a.startsWith(b.slice(0, 5)) || b.startsWith(a.slice(0, 5))));
+}
+
+function produitLePlusProche(ligne, compteMots) {
   const motsLigne = motsImportants(ligne);
   if (motsLigne.length === 0) {
     return null;
   }
+  const contenanceLue = contenanceDeLaLigne(ligne);
   let meilleur = null;
   let meilleurScore = 0;
   produits.forEach(function (produit) {
@@ -270,22 +336,33 @@ function produitLePlusProche(ligne) {
       return;
     }
     let trouves = 0;
+    let motRareTrouve = false;
     motsProduit.forEach(function (mot) {
-      const present = motsLigne.some(function (m) {
-        return m === mot || (mot.length >= 5 && m.length >= 5 && (m.startsWith(mot.slice(0, 5)) || mot.startsWith(m.slice(0, 5))));
-      });
-      if (present) {
+      if (motsLigne.some(function (m) { return motsProches(m, mot); })) {
         trouves = trouves + 1;
+        if (mot.length >= 5 && compteMots[mot] === 1) {
+          motRareTrouve = true;
+        }
       }
     });
-    // On préfère le produit dont le plus de mots sont trouvés, puis le plus précis (le plus de mots)
-    const score = trouves / motsProduit.length + trouves * 0.01;
+    const part = trouves / motsProduit.length;
+    // Reconnu si : la plupart des mots sont là, OU au moins 2 mots et la moitié, OU un mot rare
+    const reconnu = part >= 0.6 || (trouves >= 2 && part >= 0.5) || motRareTrouve;
+    if (!reconnu) {
+      return;
+    }
+    let score = part + trouves * 0.05 + (motRareTrouve ? 0.3 : 0);
+    // La contenance départage deux versions d'un même vin (75 cl ou 37,5 cl)
+    if (produit.contenance > 0) {
+      const attendue = contenanceLue || 75;   // sans contenance écrite, on suppose une bouteille de 75 cl
+      score = score + (Math.abs(produit.contenance - attendue) <= 1 ? 0.2 : -0.2);
+    }
     if (score > meilleurScore) {
       meilleurScore = score;
       meilleur = produit;
     }
   });
-  return meilleurScore >= 0.6 ? meilleur : null;
+  return meilleur;
 }
 
 // Repérer le fournisseur : son nom apparaît souvent en haut de la facture
@@ -300,6 +377,7 @@ function fournisseurDeLaFacture(lignesDeTexte) {
 // Transformer les lignes de texte en lignes de facture
 function analyserLignes(lignesDeTexte) {
   const correspondances = charger(CLE_CORRESPONDANCES, {});
+  const compteMots = compterMotsDesProduits();
   const resultat = { fournisseur: fournisseurDeLaFacture(lignesDeTexte), lignes: [] };
   lignesDeTexte.forEach(function (brute) {
     const ligne = brute.trim();
@@ -308,17 +386,21 @@ function analyserLignes(lignesDeTexte) {
       return;
     }
     const nombres = nombresDeLaLigne(ligne);
-    const qp = quantiteEtPrix(nombres);
+    const qp = quantiteEtPrix(nombres, ligne);
+    // Les lignes d'en-tête et de pied de facture ne sont jamais des articles
+    if (/\b(tva|btw|total|iban|bic|paiement|communication|facture|client|tel|t[ée]l[ée]phone|date|poids|page)\b/i.test(ligne) &&
+        !correspondances[nom]) {
+      return;
+    }
     // 1. Une ligne déjà corrigée une fois précédente : on la reconnaît à coup sûr
     let produit = correspondances[nom] ? produits.find(function (p) { return p.nom === correspondances[nom]; }) : null;
     // 2. Sinon, le produit qui ressemble le plus
     if (!produit) {
-      produit = produitLePlusProche(ligne);
+      produit = produitLePlusProche(ligne, compteMots);
     }
-    // On garde : les lignes reconnues, et les lignes qui ressemblent à un article (quantité et prix),
-    // pour pouvoir les relier à un produit à la main
-    const ressembleAUnArticle = qp.sur || (qp.quantite > 0 && qp.prix > 0);
-    if (!produit && !ressembleAUnArticle) {
+    // On garde : les lignes reconnues, et les lignes inconnues qui sont sûrement un article
+    // (quantité × prix = total), pour pouvoir les relier à un produit à la main
+    if (!produit && !qp.sur) {
       return;
     }
     if (produit && qp.quantite === 0 && !correspondances[nom]) {
