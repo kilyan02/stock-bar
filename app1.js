@@ -294,6 +294,8 @@ const boutonEffacerInventaire = document.getElementById("bouton-effacer-inventai
 // Réglage rapide
 const listeReglage = document.getElementById("liste-reglage");
 const filtreReglage = document.getElementById("filtre-reglage");
+// Version 4.2 : la recherche de la page Réglage rapide (seuils, stock idéal, prix)
+const rechercheReglage = document.getElementById("recherche-reglage");
 const messageReglage = document.getElementById("message-reglage");
 const boutonEnregistrerReglage = document.getElementById("bouton-enregistrer-reglage");
 const boutonAnnulerReglage = document.getElementById("bouton-annuler-reglage");
