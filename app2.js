@@ -111,6 +111,9 @@ function afficherReglage() {
   filtreReglage.innerHTML = options;
   filtreReglage.value = choix;
 
+  // Le texte cherché (sans accents) : "sucre" trouve "Sucre de canne liquide"
+  const cherche = sansAccents(rechercheReglage.value);
+
   // Les produits, groupés par fournisseur et triés A → Z
   let html = "";
   fournisseurs.forEach(function (fournisseur) {
@@ -119,7 +122,10 @@ function afficherReglage() {
     }
     const duGroupe = [];
     produits.forEach(function (produit, index) {
-      if (produit.fournisseur === fournisseur.nom) {
+      // On cherche dans le nom ET dans la catégorie ("sirop" montre tous les sirops)
+      const trouve = cherche === "" || sansAccents(produit.nom).includes(cherche) ||
+        sansAccents(produit.categorie).includes(cherche);
+      if (produit.fournisseur === fournisseur.nom && trouve) {
         duGroupe.push({ produit: produit, index: index });
       }
     });
@@ -135,11 +141,17 @@ function afficherReglage() {
     });
     html += `</section>`;
   });
+  if (html === "" && cherche !== "") {
+    html = `<p class="page-vide">Aucun produit ne correspond à « ${rechercheReglage.value.trim()} ».</p>`;
+  }
   listeReglage.innerHTML = html;
   afficherEtatReglage();
 }
 
 filtreReglage.addEventListener("change", afficherReglage);
+// La liste se met à jour à chaque lettre tapée. Les changements pas encore enregistrés
+// sont gardés : on peut chercher "sucre", régler son seuil, puis chercher "rhum", etc.
+rechercheReglage.addEventListener("input", afficherReglage);
 
 // Quand on tape dans une case ou qu'on coche "Supprimer" : on retient le changement,
 // et on met à jour CETTE ligne seulement (sinon le clavier se fermerait à chaque chiffre)
