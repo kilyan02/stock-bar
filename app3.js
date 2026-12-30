@@ -1192,9 +1192,11 @@ async function telechargerRecapExcel(cle) {
     "Par semaine": recap.ventesParSemaine.map(function (l) {
       return { "Semaine du lundi": new Date(l.lundi + "T00:00:00").toLocaleDateString("fr-BE"), "Bouteilles vendues": l.quantite };
     }),
-    "Par produit": recap.ventesParProduit.map(function (l) {
-      return { "Produit": l.produit, "Bouteilles vendues": l.quantite };
-    }),
+    // Version 4.8 : avec la catégorie, rangé par catégorie (voir rapport.js)
+    "Par produit": typeof feuilleExcelParProduit === "function" ? feuilleExcelParProduit(cle) :
+      recap.ventesParProduit.map(function (l) {
+        return { "Produit": l.produit, "Bouteilles vendues": l.quantite };
+      }),
     "Livraisons": recap.livraisons.map(function (l) {
       return { "Produit": l.produit, "Bouteilles reçues": l.quantite };
     }),
