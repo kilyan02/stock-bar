@@ -318,9 +318,13 @@ async function telechargerRecapPDF(cle) {
   tableau("Pertes et casse", ["Produit", "Bouteilles", "Valeur"],
     c.pertes.map(function (p) { return [p.produit, p.quantite, eurosPDF(p.valeur)]; }));
 
-  // --- Les produits qui dorment (les 10 qui immobilisent le plus d'argent) ---
+  // --- Les produits qui dorment : ceux qui immobilisent le plus d'argent, autant que la page 1 en contient ---
+  const placeRestante = Math.max(3, Math.min(10, Math.floor((262 - y - 16) / 6.6)));
   tableau("Produits qui dorment (en stock, aucune sortie ce mois)", ["Produit", "En stock", "Valeur"],
-    c.dormants.slice(0, 10).map(function (d) { return [d.produit, d.quantite, eurosPDF(d.valeur)]; }));
+    c.dormants.slice(0, placeRestante).map(function (d) { return [d.produit, d.quantite, eurosPDF(d.valeur)]; }));
+
+  // --- Version 4.8 : toutes les sorties du mois, rangées par catégorie (nouvelle page) ---
+  ajouterSortiesParCategorieAuPDF(doc, c, marge, gris);
 
   // --- Les grilles par semaine, sur les pages suivantes ---
   ajouterGrillesAuPDF(doc, cle, marge, gris);
@@ -362,6 +366,65 @@ async function telechargerRecapPDF(cle) {
   setTimeout(function () { URL.revokeObjectURL(lien.href); }, 10000);
   messageRecaps.className = "succes";
   messageRecaps.textContent = "PDF téléchargé : " + nomFichier;
+}
+
+// Les sorties du mois, rangées par catégorie : [{ categorie, produits: [{ produit, quantite, valeur }],
+// quantite, valeur }] (catégories dans l'ordre habituel, produits du plus sorti au moins sorti)
+function sortiesParCategorie(chiffres) {
+  const groupes = {};
+  chiffres.ventes.forEach(function (v) {
+    const categorie = categorieDe(v.produit);
+    groupes[categorie] = groupes[categorie] || { categorie: categorie, produits: [], quantite: 0, valeur: 0 };
+    groupes[categorie].produits.push(v);
+    groupes[categorie].quantite += v.quantite;
+    groupes[categorie].valeur += v.valeur;
+  });
+  return Object.values(groupes)
+    .sort(function (a, b) { return ordreCategorie(a.categorie, b.categorie); })
+    .map(function (g) {
+      g.produits.sort(function (a, b) { return b.quantite - a.quantite || a.produit.localeCompare(b.produit, "fr"); });
+      return g;
+    });
+}
+
+// La page "Toutes les sorties du mois, par catégorie" : chaque catégorie, tous ses produits, son total
+function ajouterSortiesParCategorieAuPDF(doc, chiffres, marge, gris) {
+  const groupes = sortiesParCategorie(chiffres);
+  if (groupes.length === 0) {
+    return;
+  }
+  doc.addPage();
+  let y = 18;
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(16);
+  doc.text("Toutes les sorties du mois, par catégorie", marge, y);
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(9);
+  doc.setTextColor(gris[0], gris[1], gris[2]);
+  doc.text("Chaque produit sorti ce mois-ci, du plus sorti au moins sorti, avec le total de sa catégorie.", marge, y + 6);
+  doc.setTextColor(0, 0, 0);
+
+  const lignes = [];
+  const gras = { fontStyle: "bold" };
+  groupes.forEach(function (g) {
+    lignes.push([{ content: g.categorie, colSpan: 3,
+      styles: { fontStyle: "bold", fontSize: 10.5, fillColor: [233, 236, 239], cellPadding: { top: 2, bottom: 2, left: 2 } } }]);
+    g.produits.forEach(function (p) {
+      lignes.push(["   " + p.produit, p.quantite, eurosPDF(p.valeur)]);
+    });
+    lignes.push([{ content: "Total " + g.categorie.toLowerCase(), styles: gras },
+      { content: g.quantite, styles: gras }, { content: eurosPDF(g.valeur), styles: gras }]);
+  });
+  doc.autoTable({
+    startY: y + 10,
+    head: [["Produit", "Bouteilles", "Valeur"]],
+    body: lignes,
+    margin: { left: marge, right: marge },
+    theme: "plain",
+    styles: { fontSize: 9.5, cellPadding: { top: 1.4, bottom: 1.4, left: 2, right: 2 } },
+    headStyles: { textColor: gris, fontStyle: "bold", lineWidth: { bottom: 0.3 }, lineColor: [206, 212, 218] },
+    columnStyles: { 1: { halign: "right", cellWidth: 25 }, 2: { halign: "right", cellWidth: 32 } }
+  });
 }
 
 // Une grille par semaine : Produit | lun. | mar. | ... | Total. Les cases à 0 restent vides,
@@ -466,6 +529,24 @@ function feuilleExcelSemaines(cle) {
     cols.push({ wch: 9 });
   }
   return { aoa: lignes, cols: cols };
+}
+
+// L'onglet Excel "Par produit" : chaque produit sorti, avec sa catégorie, rangé par catégorie
+// (puis du plus sorti au moins sorti). Dans Excel : Données > Filtrer, puis « Spiritueux ».
+function feuilleExcelParProduit(cle) {
+  const moisActuel = cleDuMois(new Date());
+  const recap = cle === moisActuel ? construireRecap(cle, true) : recaps.find(function (r) { return r.mois === cle; });
+  if (!recap) {
+    return [];
+  }
+  const lignes = [];
+  sortiesParCategorie(chiffresDuRapport(recap)).forEach(function (g) {
+    g.produits.forEach(function (p) {
+      lignes.push({ "Catégorie": g.categorie, "Produit": p.produit, "Bouteilles sorties": p.quantite,
+        "Valeur au prix d'achat (€)": Math.round(p.valeur * 100) / 100 });
+    });
+  });
+  return lignes;
 }
 
 function feuilleExcelCategories(cle) {
