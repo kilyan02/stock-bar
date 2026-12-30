@@ -22,7 +22,7 @@
   <!-- L'EN-TÊTE : le nom de la page à gauche, le bouton responsable et le bouton du menu à droite -->
   <header>
     <div>
-      <p class="nom-appli"><span id="nom-etablissement">Stock du bar</span> - version 4.8<span id="etat-synchro"></span></p>
+      <p class="nom-appli"><span id="nom-etablissement">Stock du bar</span> - version 4.9<span id="etat-synchro"></span></p>
       <h1 id="titre-page">Accueil</h1>
     </div>
     <div class="boutons-entete">
@@ -136,6 +136,12 @@
           <span class="etiquette">ventes par jour (moyenne 7 jours)</span>
         </div>
       </div>
+
+      <!-- Version 4.9 : les prix d'achat qui ont changé -->
+      <section class="carte">
+        <h2>Prix d'achat qui ont changé (30 derniers jours)</h2>
+        <div id="historique-prix"></div>
+      </section>
 
       <section class="carte">
         <h2>Pertes et casse (30 derniers jours)</h2>
@@ -597,6 +603,7 @@
   <div id="ecran-tablette" class="cache">
     <div class="barre-tablette">
       <div id="onglets-tablette"></div>
+      <button type="button" id="compteur-tablette" class="cache">À commander : 0</button>
       <button type="button" id="bouton-soiree-tablette" class="bouton-secondaire">Soirée</button>
       <button type="button" id="bouton-photos-tablette" class="bouton-secondaire">Photos</button>
       <button type="button" id="bouton-quitter-tablette" class="bouton-secondaire">Quitter</button>
@@ -628,6 +635,7 @@
   <script src="facture.js"></script>
   <script src="tablette.js"></script>
   <script src="rapport.js"></script>
+  <script src="prix.js"></script>
   <!-- Vérifie s'il existe une version plus récente du site et l'installe toute seule -->
   <script src="maj.js"></script>
 </body>
