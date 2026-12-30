@@ -43,6 +43,8 @@ function afficherReglageFournisseurs() {
           data-champ="titre" value="${proteger(f.titre)}" maxlength="50">
         <label>Jours de commande</label>
         <div class="jours-commande">${jours}</div>
+        <p class="aide">Aucun jour coché = commande au besoin : le fournisseur apparaît sur l'accueil
+          dans « Au besoin » dès qu'il y a quelque chose à lui commander.</p>
         <div class="grille-couleurs">
           <div>
             <label for="tel-fournisseur-${index}">Téléphone</label>
