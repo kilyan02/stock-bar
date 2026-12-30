@@ -70,9 +70,9 @@ function categoriesTablette() {
 // Ce qu'il reste, en texte court : "3" ou "2 casiers + 5"
 function resteCourt(produit) {
   if (produit.quantite <= 0) {
-    return "épuisé";
+    return "ÉPUISÉ";
   }
-  return "reste " + produit.quantite + (estACommander(produit) ? " · à commander" : "");
+  return estACommander(produit) ? "À COMMANDER · reste " + produit.quantite : "reste " + produit.quantite;
 }
 
 // ---------------------------------------------------------------------
