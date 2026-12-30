@@ -1183,8 +1183,9 @@ async function telechargerRecapExcel(cle) {
       { "Information": "Bouteilles livrées", "Valeur": recap.totalLivraisons },
       { "Information": "Valeur du stock HTVA (€)", "Valeur": recap.valeurFin }
     ],
-    // Version 4.6 : chaque jour, chaque bouteille sortie, semaine par semaine (voir rapport.js)
-    "Détail jour par jour": typeof lignesExcelDetail === "function" ? lignesExcelDetail(cle) : [],
+    // Version 4.7 : une grille par semaine (produits × jours) et les sorties par catégorie (voir rapport.js)
+    "Détail par semaine": typeof feuilleExcelSemaines === "function" ? feuilleExcelSemaines(cle) : [],
+    "Par catégorie": typeof feuilleExcelCategories === "function" ? feuilleExcelCategories(cle) : [],
     "Par jour": recap.ventesParJour.map(function (l) {
       return { "Jour": new Date(l.jour + "T00:00:00").toLocaleDateString("fr-BE"), "Bouteilles vendues": l.quantite };
     }),
@@ -1211,6 +1212,13 @@ async function telechargerRecapExcel(cle) {
     })
   };
   Object.entries(onglets).forEach(function (element) {
+    // Un onglet déjà mis en forme (tableau de lignes) : on le prend tel quel, avec ses largeurs de colonnes
+    if (element[1] && element[1].aoa) {
+      const feuille = XLSX.utils.aoa_to_sheet(element[1].aoa.length ? element[1].aoa : [["Rien pour ce mois"]]);
+      feuille["!cols"] = element[1].cols;
+      XLSX.utils.book_append_sheet(classeur, feuille, element[0]);
+      return;
+    }
     const lignes = element[1].length > 0 ? element[1] : [{ "Info": "Rien pour ce mois" }];
     XLSX.utils.book_append_sheet(classeur, XLSX.utils.json_to_sheet(lignes), element[0]);
   });
