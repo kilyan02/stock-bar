@@ -2,7 +2,7 @@
 
 /* LES COULEURS DE L'APPLI
    Toutes les couleurs passent par ces "variables" (les noms qui commencent par --).
-   Ce sont les valeurs du style "Moderne épuré". Dans Réglages > Apparence, app.js les remplace
+   Ce sont les valeurs du style "Moderne épuré". Dans Réglages > Apparence, apparence.js les remplace
    par les couleurs choisies : toute l'appli change d'un coup, sans toucher au reste du fichier. */
 :root {
   --fond: #f6f7f9;            /* le fond de la page */
@@ -280,12 +280,6 @@ button:active {
   margin-top: 4px;
 }
 
-/* Quand il demande confirmation, il devient rouge */
-#bouton-reinitialiser.a-confirmer {
-  background-color: var(--danger);
-  color: #ffffff;
-}
-
 /* --- Suppression et modification d'un produit --- */
 
 /* Les liens "Modifier" et "Supprimer" côte à côte */
@@ -325,9 +319,44 @@ button:active {
   margin-left: 8px;
 }
 
-/* Un élément caché */
+/* ... sauf quand il est seul sur sa ligne */
+.bouton-secondaire.a-gauche {
+  margin-left: 0;
+}
+
+/* Une case à cocher avec son texte à droite */
+.ligne-case {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  font-weight: normal;
+}
+
+.ligne-case input {
+  width: auto;
+  margin-top: 3px;
+}
+
+/* L'aperçu de la signature des commandes (Réglages > Coordonnées) */
+#apercu-signature {
+  white-space: pre-wrap;
+  font-family: inherit;
+  margin: 0;
+  padding: 10px;
+  border: 1px solid var(--bordure);
+  border-radius: var(--rayon);
+  background: var(--fond);
+}
+/* Un élément caché ("!important" : gagne sur tous les autres styles, ex. "display: flex") */
 .cache {
-  display: none;
+  display: none !important;
+}
+
+/* Un bouton qui attend le 2e clic ("Sûr ?") : toujours rouge.
+   Le lien "Supprimer" d'une fiche a son propre style, plus discret. */
+button.a-confirmer:not(.bouton-supprimer) {
+  background-color: var(--danger) !important;
+  color: #ffffff !important;
 }
 
 /* Petit texte d'explication */
@@ -409,11 +438,6 @@ button:active {
   color: var(--texte);
   font-size: 14px;
   padding: 8px 14px;
-}
-
-#bouton-effacer-historique.a-confirmer {
-  background-color: var(--danger);
-  color: #ffffff;
 }
 
 /* --- Navigation : menu à droite et pages --- */
@@ -683,11 +707,6 @@ button:active {
   color: #ffffff;
 }
 
-/* "Cache" doit gagner sur "display: block" du rappel */
-.rappel.cache {
-  display: none;
-}
-
 /* La date de la dernière sauvegarde */
 .info-sauvegarde {
   font-weight: 600;
@@ -944,13 +963,6 @@ button:active {
   color: #ffffff;
 }
 
-#bouton-valider-inventaire.a-confirmer,
-#bouton-effacer-inventaire.a-confirmer,
-#bouton-enregistrer-reglage.a-confirmer {
-  background-color: var(--danger);   /* rouge quand il demande confirmation */
-  color: #ffffff;
-}
-
 #message-inventaire {
   flex-basis: 100%;     /* toute la largeur, au-dessus des boutons */
   margin: 0;
@@ -1083,11 +1095,6 @@ body.verrouille .reserve {
   color: #ffffff;
 }
 
-/* Le bouton "cache" doit gagner sur les styles du bouton */
-#bouton-cadenas.cache {
-  display: none;
-}
-
 #message-code,
 #message-secours {
   color: var(--danger);
@@ -1112,10 +1119,6 @@ body.verrouille .reserve {
   margin-top: 16px;
 }
 
-.zone-secours.cache {
-  display: none;
-}
-
 .zone-secours p {
   margin: 4px 0;
 }
@@ -1132,11 +1135,6 @@ body.verrouille .reserve {
 /* Sous le bouton "Changer le code", aligné à gauche */
 #bouton-supprimer-code {
   margin-left: 0;
-}
-
-#bouton-supprimer-code.a-confirmer {
-  background-color: var(--danger);   /* rouge quand il demande confirmation */
-  color: #ffffff;
 }
 
 /* --- Apparence (version 2.7) --- */
@@ -1427,12 +1425,6 @@ input[type="color"] {
   color: #ffffff;
 }
 
-#bouton-valider-livraison.a-confirmer,
-#bouton-annuler-mouvement.a-confirmer {
-  background-color: var(--danger);
-  color: #ffffff;
-}
-
 /* Les résultats de recherche de la page Perte */
 .resultat-perte {
   display: block;
@@ -1580,10 +1572,6 @@ body.tablette-ouverte {
   padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
 }
 
-#ecran-tablette.cache {
-  display: none;
-}
-
 .barre-tablette {
   display: flex;
   align-items: center;
@@ -1649,10 +1637,6 @@ body.tablette-ouverte {
   flex-direction: column;
 }
 
-.vue-tablette.cache {
-  display: none;
-}
-
 #vue-soiree-tablette {
   overflow-y: auto;
   padding: 6px 14px 120px;
@@ -1665,10 +1649,6 @@ body.tablette-ouverte {
 #bouton-soiree-tablette.actif {
   background: var(--accent);
   color: var(--accent-texte);
-}
-
-#onglets-tablette.cache {
-  display: none;
 }
 
 .ligne-soiree {
@@ -1945,10 +1925,6 @@ body.tablette-ouverte {
   padding: 10px 14px;
   background: #e03131;   /* le même rouge que les cases à commander */
   color: #ffffff;
-}
-
-#compteur-tablette.cache {
-  display: none;
 }
 
 /* Écran étroit (téléphone) : les boutons sur une ligne, les onglets en dessous, sur toute la largeur */
