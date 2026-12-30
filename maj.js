@@ -11,11 +11,11 @@
 // tous les fichiers du site, puis on recharge la page : la nouvelle version s'affiche.
 // Les données ne sont pas touchées (elles sont dans l'appareil et en ligne, pas dans ces fichiers).
 
-const VERSION_APPLI = "4.3";
+const VERSION_APPLI = "4.4";
 
 // Tous les fichiers du site à retélécharger
 const FICHIERS_DU_SITE = ["./", "index.html", "style.css", "app1.js", "app2.js", "app3.js",
-  "synchro.js", "facture.js", "maj.js", "manifest.json"];
+  "synchro.js", "facture.js", "tablette.js", "rapport.js", "maj.js", "manifest.json"];
 
 async function verifierMiseAJour() {
   // Seulement sur le vrai site (pas dans un fichier ouvert à la main ni dans Claude)

@@ -22,7 +22,7 @@
   <!-- L'EN-TÊTE : le nom de la page à gauche, le bouton responsable et le bouton du menu à droite -->
   <header>
     <div>
-      <p class="nom-appli"><span id="nom-etablissement">Stock du bar</span> - version 4.3<span id="etat-synchro"></span></p>
+      <p class="nom-appli"><span id="nom-etablissement">Stock du bar</span> - version 4.4<span id="etat-synchro"></span></p>
       <h1 id="titre-page">Accueil</h1>
     </div>
     <div class="boutons-entete">
@@ -49,6 +49,7 @@
     </button>
     <button type="button" class="lien-menu" data-page="livraison">Livraison reçue</button>
     <button type="button" class="lien-menu" data-page="perte">Perte ou casse</button>
+    <button type="button" class="lien-menu" id="bouton-mode-tablette">Mode tablette (bar)</button>
 
     <p class="menu-section">Stock</p>
     <button type="button" class="lien-menu" data-page="stock" data-fournisseur="">Tout le stock</button>
@@ -105,6 +106,7 @@
         <button type="button" class="raccourci" data-page="perte">Perte ou casse</button>
         <button type="button" class="raccourci" data-page="inventaire">Inventaire</button>
         <button type="button" class="raccourci" id="bouton-chercher">Chercher un produit</button>
+        <button type="button" class="raccourci" id="raccourci-tablette">Mode tablette</button>
       </div>
     </section>
 
@@ -590,6 +592,22 @@
   </main>
 
   <!-- Le code est en 3 fichiers (chacun trop gros sinon pour être envoyé d'un coup) : ils se lisent dans cet ordre -->
+  <!-- ========== MODE TABLETTE (version 4.4) : un écran plein pour le bar ========== -->
+  <div id="ecran-tablette" class="cache">
+    <div class="barre-tablette">
+      <div id="onglets-tablette"></div>
+      <button type="button" id="bouton-photos-tablette" class="bouton-secondaire">Photos</button>
+      <button type="button" id="bouton-quitter-tablette" class="bouton-secondaire">Quitter</button>
+    </div>
+    <p id="aide-tablette"></p>
+    <div id="grille-tablette"></div>
+    <div id="bandeau-tablette" class="cache">
+      <span id="texte-bandeau-tablette"></span>
+      <button type="button" id="bouton-annuler-tablette">Annuler</button>
+    </div>
+    <input type="file" id="champ-photo-tablette" accept="image/*" class="cache">
+  </div>
+
   <script src="app1.js"></script>
   <script src="app2.js"></script>
   <script src="app3.js"></script>
@@ -597,6 +615,8 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js"></script>
   <script src="synchro.js"></script>
   <script src="facture.js"></script>
+  <script src="tablette.js"></script>
+  <script src="rapport.js"></script>
   <!-- Vérifie s'il existe une version plus récente du site et l'installe toute seule -->
   <script src="maj.js"></script>
 </body>
