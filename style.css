@@ -1710,8 +1710,8 @@ body.tablette-ouverte {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
   grid-auto-rows: max-content;    /* chaque case garde sa taille : la grille défile au lieu de rétrécir */
-  gap: 10px;
-  padding: 10px 12px 110px;
+  gap: 14px;
+  padding: 12px 14px 110px;
   align-content: start;
 }
 
@@ -1782,8 +1782,14 @@ body.tablette-ouverte {
   color: var(--texte-doux);
 }
 
+.case-tablette.epuise .visuel-tablette,
+.case-tablette.epuise .nom-tablette {
+  opacity: 0.4;
+}
+
 .case-tablette.epuise {
-  opacity: 0.45;
+  outline: 4px solid #212529;
+  outline-offset: 2px;
 }
 
 .case-tablette.touchee {
@@ -1905,22 +1911,39 @@ body.tablette-ouverte {
   font-weight: 700;
 }
 
-/* Une case passée sous le seuil : bord orange et pastille */
+/* Une case passée sous le seuil (version 4.9.1) : un signal qui ne dépend pas de la couleur
+   de la catégorie (l'orange des apéritifs ou des bières le cachait) :
+   - un contour rouge épais À L'EXTÉRIEUR de la case ;
+   - une bande rouge en bas, "À COMMANDER · reste 1" en blanc. */
 .case-tablette.a-commander {
-  border-color: #f76707;
-  border-width: 3px;
+  outline: 4px solid #e03131;
+  outline-offset: 2px;
+}
+
+.case-tablette.a-commander .reste-tablette,
+.case-tablette.epuise .reste-tablette {
+  margin: 6px 0 -8px;          /* la bande va jusqu'aux bords et au bas de la case */
+  padding: 7px 4px;
+  color: #ffffff;
+  font-weight: 800;
+  font-size: 13px;
+  letter-spacing: 0.02em;
 }
 
 .case-tablette.a-commander .reste-tablette {
-  color: #d9480f;
-  font-weight: 700;
+  background: #e03131;
+}
+
+/* Épuisé : grisé, avec une bande noire "ÉPUISÉ" */
+.case-tablette.epuise .reste-tablette {
+  background: #212529;
 }
 
 #compteur-tablette {
   margin: 0;
   flex-shrink: 0;
   padding: 10px 14px;
-  background: #f76707;
+  background: #e03131;   /* le même rouge que les cases à commander */
   color: #ffffff;
 }
 
