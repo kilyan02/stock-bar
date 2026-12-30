@@ -318,6 +318,29 @@ async function telechargerRecapPDF(cle) {
   tableau("Pertes et casse", ["Produit", "Bouteilles", "Valeur"],
     c.pertes.map(function (p) { return [p.produit, p.quantite, eurosPDF(p.valeur)]; }));
 
+  // --- Version 4.9 : les prix d'achat qui ont changé ce mois (voir prix.js) ---
+  if (typeof changementsDePrix === "function") {
+    const morceaux = cle.split("-");
+    const changements = changementsDePrix(new Date(Number(morceaux[0]), Number(morceaux[1]) - 1, 1),
+      new Date(Number(morceaux[0]), Number(morceaux[1]), 1));
+    // Un seul changement par produit : du premier ancien prix au dernier nouveau prix du mois
+    const parProduit = {};
+    changements.slice().reverse().forEach(function (ch) {
+      if (!parProduit[ch.produit]) {
+        parProduit[ch.produit] = { produit: ch.produit, ancien: ch.ancien, nouveau: ch.nouveau };
+      }
+      parProduit[ch.produit].nouveau = ch.nouveau;
+    });
+    const lignesPrix = Object.values(parProduit)
+      .filter(function (ch) { return Math.abs(ch.nouveau - ch.ancien) >= 0.005; })
+      .sort(function (a, b) { return (b.nouveau - b.ancien) / b.ancien - (a.nouveau - a.ancien) / a.ancien; });
+    tableau("Prix d'achat qui ont changé ce mois", ["Produit", "Avant", "Maintenant", "Écart"],
+      lignesPrix.map(function (ch) {
+        return [ch.produit, eurosPDF(ch.ancien), eurosPDF(ch.nouveau),
+          { content: pourcentage(ch).replace("−", "-"), styles: { textColor: ch.nouveau > ch.ancien ? [201, 42, 42] : [43, 138, 62] } }];
+      }));
+  }
+
   // --- Les produits qui dorment : ceux qui immobilisent le plus d'argent, autant que la page 1 en contient ---
   const placeRestante = Math.max(3, Math.min(10, Math.floor((262 - y - 16) / 6.6)));
   tableau("Produits qui dorment (en stock, aucune sortie ce mois)", ["Produit", "En stock", "Valeur"],
