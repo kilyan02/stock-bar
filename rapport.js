@@ -193,6 +193,9 @@ async function telechargerRecapPDF(cle) {
   tableau("Valeur du stock par fournisseur", ["Fournisseur", "", "Valeur"],
     c.stockParFournisseur.map(function (e) { return [e[0], "", eurosPDF(e[1])]; }));
 
+  // 7. Version 4.6 : le détail jour par jour, semaine par semaine
+  y = ajouterDetailAuPDF(doc, cle, marge, y);
+
   // Le pied de page sur chaque page
   const pages = doc.getNumberOfPages();
   for (let numero = 1; numero <= pages; numero++) {
@@ -247,3 +250,142 @@ listeRecaps.addEventListener("click", function (evenement) {
     telechargerRecapPDF(bouton.dataset.recapPdf);
   }
 });
+
+
+// =====================================================================
+// LE DÉTAIL JOUR PAR JOUR (version 4.6)
+// =====================================================================
+// Pour chaque semaine du mois, chaque jour : la liste des produits sortis (« Aperol : 1 »,
+// « Baileys : 1 »...), le total du jour, puis le total de la semaine.
+// Calculé à partir de l'historique (les lignes "Vente").
+
+// Le nom d'un jour : "lundi 07/12/2026"
+function nomDuJour(date) {
+  return date.toLocaleDateString("fr-BE", { weekday: "long", day: "2-digit", month: "2-digit", year: "numeric" });
+}
+
+// Renvoie [{ lundi, jours: [{ date, produits: [{ nom, quantite, valeur }], total, valeur }], total, valeur }]
+function detailJourParJour(cle) {
+  const morceaux = cle.split("-");
+  const debut = new Date(Number(morceaux[0]), Number(morceaux[1]) - 1, 1);
+  const fin = new Date(Number(morceaux[0]), Number(morceaux[1]), 1);
+  const dernierJour = new Date(Math.min(fin - 1, Date.now()));
+
+  // Les ventes, rangées par jour puis par produit : { "2026-12-07": { "Aperol": 2 } }
+  const parJour = {};
+  mouvements.forEach(function (m) {
+    const date = new Date(m.date);
+    if (m.type !== "Vente" || date < debut || date >= fin) {
+      return;
+    }
+    const cleJour = date.toLocaleDateString("fr-CA");
+    parJour[cleJour] = parJour[cleJour] || {};
+    parJour[cleJour][m.produit] = (parJour[cleJour][m.produit] || 0) + Math.abs(m.ecart);
+  });
+
+  // Tous les jours du mois (jusqu'à aujourd'hui pour le mois en cours), regroupés par semaine
+  const semaines = [];
+  for (let jour = new Date(debut); jour <= dernierJour; jour.setDate(jour.getDate() + 1)) {
+    const lundi = lundiDe(jour).toLocaleDateString("fr-CA");
+    let semaine = semaines[semaines.length - 1];
+    if (!semaine || semaine.lundi !== lundi) {
+      semaine = { lundi: lundi, jours: [], total: 0, valeur: 0 };
+      semaines.push(semaine);
+    }
+    const ventes = parJour[jour.toLocaleDateString("fr-CA")] || {};
+    const produitsDuJour = Object.keys(ventes).sort(function (a, b) { return a.localeCompare(b, "fr"); })
+      .map(function (nom) {
+        return { nom: nom, quantite: ventes[nom], valeur: ventes[nom] * prixDe(nom) };
+      });
+    const total = produitsDuJour.reduce(function (t, l) { return t + l.quantite; }, 0);
+    const valeur = produitsDuJour.reduce(function (t, l) { return t + l.valeur; }, 0);
+    semaine.jours.push({ date: new Date(jour), produits: produitsDuJour, total: total, valeur: valeur });
+    semaine.total += total;
+    semaine.valeur += valeur;
+  }
+  return semaines;
+}
+
+function titreSemaine(semaine) {
+  const lundi = new Date(semaine.lundi + "T00:00:00");
+  return "Semaine du " + lundi.toLocaleDateString("fr-BE", { day: "2-digit", month: "2-digit", year: "numeric" });
+}
+
+// Les lignes de l'onglet Excel "Détail jour par jour"
+function lignesExcelDetail(cle) {
+  const lignes = [];
+  function ligne(semaine, jour, produit, quantite, valeur) {
+    lignes.push({ "Semaine": semaine, "Jour": jour, "Produit": produit, "Bouteilles": quantite,
+      "Valeur au prix d'achat (€)": valeur === "" ? "" : Math.round(valeur * 100) / 100 });
+  }
+  detailJourParJour(cle).forEach(function (semaine) {
+    const titre = titreSemaine(semaine);
+    semaine.jours.forEach(function (jour) {
+      const nom = nomDuJour(jour.date);
+      if (jour.produits.length === 0) {
+        ligne(titre, nom, "Aucune sortie", 0, "");
+        return;
+      }
+      jour.produits.forEach(function (p) {
+        ligne(titre, nom, p.nom, p.quantite, p.valeur);
+      });
+      ligne(titre, nom, "TOTAL DU JOUR", jour.total, jour.valeur);
+    });
+    ligne(titre, "", "TOTAL DE LA SEMAINE", semaine.total, semaine.valeur);
+    lignes.push({});   // une ligne vide entre deux semaines, pour la lisibilité
+  });
+  return lignes;
+}
+
+// La partie "Détail jour par jour" du PDF : un tableau par semaine
+function ajouterDetailAuPDF(doc, cle, marge, y) {
+  const gras = { fontStyle: "bold" };
+  const fondJour = { fillColor: [233, 236, 239], fontStyle: "bold" };
+  let premier = true;   // la première semaine écrite : nouvelle page et titre de la partie
+  detailJourParJour(cle).forEach(function (semaine) {
+    const lignes = [];
+    semaine.jours.forEach(function (jour) {
+      if (jour.produits.length === 0) {
+        return;   // dans le PDF, on n'écrit pas les jours sans sortie (le PDF reste court)
+      }
+      lignes.push([{ content: nomDuJour(jour.date), colSpan: 3, styles: fondJour }]);
+      jour.produits.forEach(function (p) {
+        lignes.push(["   " + p.nom, p.quantite, eurosPDF(p.valeur)]);
+      });
+      lignes.push([{ content: "Total du jour", styles: gras }, { content: jour.total, styles: gras },
+        { content: eurosPDF(jour.valeur), styles: gras }]);
+    });
+    if (lignes.length === 0) {
+      return;
+    }
+    lignes.push([{ content: "TOTAL DE LA SEMAINE", styles: gras }, { content: semaine.total, styles: gras },
+      { content: eurosPDF(semaine.valeur), styles: gras }]);
+
+    y += 8;
+    if (y > 250 || premier) {
+      doc.addPage();   // le détail commence sur une nouvelle page
+      y = 18;
+    }
+    if (premier) {
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(14);
+      doc.text("Détail jour par jour", marge, y);
+      y += 8;
+      premier = false;
+    }
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(12);
+    doc.text(titreSemaine(semaine), marge, y);
+    doc.autoTable({
+      startY: y + 2,
+      head: [["Produit", "Bouteilles", "Valeur"]],
+      body: lignes,
+      margin: { left: marge, right: marge },
+      styles: { fontSize: 9.5, cellPadding: 1.6 },
+      headStyles: { fillColor: [52, 58, 64] },
+      columnStyles: { 1: { halign: "right" }, 2: { halign: "right" } }
+    });
+    y = doc.lastAutoTable.finalY;
+  });
+  return y;
+}
