@@ -1737,12 +1737,21 @@ body.tablette-ouverte {
   border-style: dashed;
 }
 
-/* Le bandeau "Aperol −1 · Annuler", en bas de l'écran */
-#bandeau-tablette {
+/* La pile de bandeaux "Aperol −1 · Annuler", en bas de l'écran (version 4.4.1) */
+#pile-tablette {
   position: absolute;
   left: 12px;
   right: 12px;
   bottom: calc(14px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;      /* entre les bandeaux, on peut toucher les cases */
+}
+
+.bandeau-tablette {
+  position: relative;
+  overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1754,13 +1763,15 @@ body.tablette-ouverte {
   font-size: 17px;
   font-weight: 600;
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+  pointer-events: auto;
 }
 
-#bandeau-tablette.cache {
-  display: none;
+.bandeau-tablette.info {
+  background: #495057;
+  font-size: 15px;
 }
 
-#bouton-annuler-tablette {
+.bandeau-tablette button {
   margin: 0;
   flex-shrink: 0;
   padding: 10px 18px;
@@ -1769,8 +1780,23 @@ body.tablette-ouverte {
   font-weight: 700;
 }
 
-#bouton-annuler-tablette.cache {
-  display: none;
+/* Le compte à rebours : une barre qui se vide en bas du bandeau */
+.compte-a-rebours {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 4px;
+  width: 100%;
+  background: var(--accent);
+  transform-origin: left;
+  animation-name: rebours-tablette;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+
+@keyframes rebours-tablette {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
 }
 
 /* Sans photo, le nom est déjà écrit en grand sur la couleur : on ne le répète pas en dessous */

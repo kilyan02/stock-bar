@@ -4,7 +4,7 @@
 // Un écran pensé pour le rush : une tablette posée au bar, de grosses cases, une par produit,
 // rangées par onglets de catégorie (Apéritifs, Bières, Vins...).
 // - On prend une bouteille d'Aperol → on touche la case "Aperol" → le stock baisse de 1.
-// - Un bandeau "Aperol −1 · Annuler" reste quelques secondes, en cas d'erreur.
+// - Un bandeau "Aperol −1 · Annuler" reste quelques secondes, en cas d'erreur (un par produit touché).
 // - Chaque case montre la photo du produit s'il y en a une, sinon son nom sur la couleur
 //   de sa catégorie, et ce qu'il en reste.
 // - Le bouton "Photos" (responsable) permet d'ajouter une photo à chaque produit :
@@ -35,8 +35,10 @@ const COULEURS_CATEGORIES = {
 const ecranTablette = document.getElementById("ecran-tablette");
 const ongletsTablette = document.getElementById("onglets-tablette");
 const grilleTablette = document.getElementById("grille-tablette");
-const bandeauTablette = document.getElementById("bandeau-tablette");
-const texteBandeau = document.getElementById("texte-bandeau-tablette");
+// Version 4.4.1 : une PILE de bandeaux. Chaque produit retiré a sa propre ligne "Annuler",
+// avec son propre compte à rebours : si on touche Campari puis Aperol par erreur, on peut annuler les deux.
+const pileTablette = document.getElementById("pile-tablette");
+const MAX_BANDEAUX = 4;   // au-delà, les plus anciens disparaissent
 const boutonPhotosTablette = document.getElementById("bouton-photos-tablette");
 const champPhotoTablette = document.getElementById("champ-photo-tablette");
 const aideTablette = document.getElementById("aide-tablette");
@@ -44,8 +46,9 @@ const aideTablette = document.getElementById("aide-tablette");
 let categorieTablette = null;   // l'onglet ouvert
 let modePhotos = false;         // true = toucher une case ajoute une photo (au lieu de retirer 1)
 let produitPhoto = null;        // le produit dont on choisit la photo
-// Le dernier retrait, pour "Annuler" : { nom, nombre, minuteur }
-let dernierRetrait = null;
+// Les retraits qu'on peut encore annuler : [{ id, nom, nombre, minuteur }] (le plus récent en dernier)
+let retraitsAnnulables = [];
+let compteurBandeaux = 0;
 
 function lirePhotos() {
   return charger(CLE_PHOTOS, {});
@@ -89,7 +92,7 @@ function ouvrirTablette() {
 function fermerTablette() {
   ecranTablette.classList.add("cache");
   document.body.classList.remove("tablette-ouverte");
-  cacherBandeau();
+  viderPile();
   modePhotos = false;
   // On revient sur la page où l'on était, avec les quantités à jour
   allerA(pageActuelle === "code" ? "accueil" : pageActuelle, fournisseurAffiche);
@@ -154,7 +157,7 @@ function retirerUn(nom) {
     return;
   }
   if (produit.quantite <= 0) {
-    montrerBandeau(produit.nom + " est déjà à 0. Pense à recompter (inventaire).", false);
+    montrerInfo(produit.nom + " est déjà à 0. Pense à recompter (inventaire).");
     return;
   }
   const avant = produit.quantite;
@@ -162,13 +165,24 @@ function retirerUn(nom) {
   noterMouvement(produit.nom, "Vente", avant, produit.quantite);
   enregistrerTout();
 
-  // Plusieurs touches de suite sur le même produit : on les additionne dans le même bandeau
-  if (dernierRetrait && dernierRetrait.nom === produit.nom) {
-    dernierRetrait.nombre = dernierRetrait.nombre + 1;
+  // Le même produit déjà dans la pile : on additionne sur sa ligne (et son compte à rebours repart)
+  let retrait = retraitsAnnulables.find(function (r) { return r.nom === produit.nom; });
+  if (retrait) {
+    retrait.nombre = retrait.nombre + 1;
+    clearTimeout(retrait.minuteur);
   } else {
-    dernierRetrait = { nom: produit.nom, nombre: 1 };
+    compteurBandeaux = compteurBandeaux + 1;
+    retrait = { id: compteurBandeaux, nom: produit.nom, nombre: 1 };
+    retraitsAnnulables.push(retrait);
+    // Trop de lignes : la plus ancienne disparaît (son retrait reste dans l'historique)
+    while (retraitsAnnulables.length > MAX_BANDEAUX) {
+      const ancien = retraitsAnnulables.shift();
+      clearTimeout(ancien.minuteur);
+    }
   }
-  montrerBandeau(produit.nom + " −" + dernierRetrait.nombre + " (reste " + produit.quantite + ")", true);
+  retrait.debut = Date.now();   // pour que la barre du compte à rebours reparte de là où elle en est
+  retrait.minuteur = setTimeout(function () { oublierRetrait(retrait.id); }, DUREE_BANDEAU);
+  dessinerPile();
   dessinerTablette();
 
   // Un petit flash vert sur la case touchée, pour confirmer
@@ -182,42 +196,86 @@ function retirerUn(nom) {
   }
 }
 
-// "Annuler" : on remet les bouteilles retirées, et on corrige la ligne de l'historique
-function annulerDernierRetrait() {
-  if (!dernierRetrait) {
+// "Annuler" sur une ligne : on remet les bouteilles retirées de CE produit,
+// et on corrige l'historique (ses lignes "Vente" les plus récentes)
+function annulerRetrait(id) {
+  const retrait = retraitsAnnulables.find(function (r) { return r.id === id; });
+  if (!retrait) {
     return;
   }
-  const produit = produits.find(function (p) { return p.nom === dernierRetrait.nom; });
+  clearTimeout(retrait.minuteur);
+  retraitsAnnulables = retraitsAnnulables.filter(function (r) { return r.id !== id; });
+
+  const produit = produitParNom(retrait.nom);
   if (produit) {
-    produit.quantite = produit.quantite + dernierRetrait.nombre;
-    // La ligne "Vente" la plus récente de ce produit (les retraits rapprochés y sont regroupés)
-    const ligne = mouvements.find(function (m) { return m.produit === produit.nom && m.type === "Vente"; });
-    if (ligne) {
-      ligne.ecart = ligne.ecart + dernierRetrait.nombre;
-      ligne.apres = produit.quantite;
-      if (ligne.ecart >= 0) {
-        mouvements.splice(mouvements.indexOf(ligne), 1);   // la vente est entièrement annulée
+    produit.quantite = produit.quantite + retrait.nombre;
+    // Les retraits du produit peuvent être sur plusieurs lignes de l'historique
+    // (ex. : Campari, Aperol, Campari) : on les reprend de la plus récente à la plus ancienne
+    let aRendre = retrait.nombre;
+    for (let i = 0; i < mouvements.length && aRendre > 0; i++) {
+      const ligne = mouvements[i];
+      if (ligne.produit !== produit.nom || ligne.type !== "Vente") {
+        continue;
+      }
+      const repris = Math.min(aRendre, -ligne.ecart);
+      ligne.ecart = ligne.ecart + repris;
+      aRendre = aRendre - repris;
+      if (ligne.ecart === 0) {
+        mouvements.splice(i, 1);   // cette ligne de vente est entièrement annulée
+        i = i - 1;
       }
     }
+    // La quantité "après" de la dernière ligne de ce produit doit rester juste
+    const derniere = mouvements.find(function (m) { return m.produit === produit.nom; });
+    if (derniere && derniere.type === "Vente") {
+      derniere.apres = produit.quantite;
+    }
     enregistrerTout();
-    montrerBandeau("Annulé : " + produit.nom + " remis à " + produit.quantite + ".", false);
+    montrerInfo("Annulé : " + produit.nom + " remis à " + produit.quantite + ".");
   }
-  dernierRetrait = null;
+  dessinerPile();
   dessinerTablette();
 }
 
-let minuteurBandeau = null;
-function montrerBandeau(texte, avecAnnuler) {
-  texteBandeau.textContent = texte;
-  document.getElementById("bouton-annuler-tablette").classList.toggle("cache", !avecAnnuler);
-  bandeauTablette.classList.remove("cache");
-  clearTimeout(minuteurBandeau);
-  minuteurBandeau = setTimeout(cacherBandeau, DUREE_BANDEAU);
+// Le délai est passé : la ligne disparaît (le retrait reste dans l'historique)
+function oublierRetrait(id) {
+  retraitsAnnulables = retraitsAnnulables.filter(function (r) { return r.id !== id; });
+  dessinerPile();
 }
 
-function cacherBandeau() {
-  bandeauTablette.classList.add("cache");
-  dernierRetrait = null;   // passé ce délai, on ne peut plus annuler depuis le bandeau (l'historique reste)
+// Un message court sans bouton (ex. : "déjà à 0"), en haut de la pile
+let messageInfo = "";
+let minuteurInfo = null;
+function montrerInfo(texte) {
+  messageInfo = texte;
+  clearTimeout(minuteurInfo);
+  minuteurInfo = setTimeout(function () { messageInfo = ""; dessinerPile(); }, 4000);
+  dessinerPile();
+}
+
+// Dessiner la pile : le message d'info en haut, puis une ligne par retrait (le plus récent en bas)
+function dessinerPile() {
+  let html = "";
+  if (messageInfo) {
+    html += `<div class="bandeau-tablette info"><span>${echapperTablette(messageInfo)}</span></div>`;
+  }
+  retraitsAnnulables.forEach(function (r) {
+    const produit = produitParNom(r.nom);
+    const reste = produit ? " (reste " + produit.quantite + ")" : "";
+    html += `<div class="bandeau-tablette">
+      <span>${echapperTablette(r.nom)} −${r.nombre}${reste}</span>
+      <button type="button" data-annuler="${r.id}">Annuler</button>
+      <span class="compte-a-rebours" style="animation-duration: ${DUREE_BANDEAU}ms; animation-delay: -${Date.now() - r.debut}ms"></span>
+    </div>`;
+  });
+  pileTablette.innerHTML = html;
+}
+
+function viderPile() {
+  retraitsAnnulables.forEach(function (r) { clearTimeout(r.minuteur); });
+  retraitsAnnulables = [];
+  messageInfo = "";
+  dessinerPile();
 }
 
 // ---------------------------------------------------------------------
@@ -225,7 +283,7 @@ function cacherBandeau() {
 // ---------------------------------------------------------------------
 function choisirPhoto(nom) {
   if (!clientSupabase || !utilisateurSynchro) {
-    montrerBandeau("Pour ajouter des photos, connecte-toi d'abord (Réglages > Synchronisation en ligne).", false);
+    montrerInfo("Pour ajouter des photos, connecte-toi d'abord (Réglages > Synchronisation en ligne).");
     return;
   }
   produitPhoto = produitParNom(nom);
@@ -240,7 +298,7 @@ champPhotoTablette.addEventListener("change", async function () {
   }
   const nom = produitPhoto.nom;
   try {
-    montrerBandeau("Envoi de la photo de " + nom + "...", false);
+    montrerInfo("Envoi de la photo de " + nom + "...");
     const image = await photoCarree(fichier);
     // Un nom de fichier unique, rangé dans le dossier du compte (règle de sécurité de Supabase)
     const chemin = utilisateurSynchro.id + "/" + Date.now() + "-" + Math.random().toString(36).slice(2, 8) + ".jpg";
@@ -257,11 +315,11 @@ champPhotoTablette.addEventListener("change", async function () {
     if (ancienne && ancienne.includes("/photos/" + utilisateurSynchro.id + "/")) {
       clientSupabase.storage.from("photos").remove([ancienne.split("/photos/")[1]]);
     }
-    montrerBandeau("Photo ajoutée pour " + nom + ".", false);
+    montrerInfo("Photo ajoutée pour " + nom + ".");
     dessinerTablette();
   } catch (erreur) {
     console.log("Photo impossible :", erreur);
-    montrerBandeau("La photo n'a pas pu être envoyée : " + traduireErreur(erreur), false);
+    montrerInfo("La photo n'a pas pu être envoyée : " + traduireErreur(erreur));
   }
 });
 
@@ -288,7 +346,12 @@ async function photoCarree(fichier) {
 document.getElementById("bouton-mode-tablette").addEventListener("click", ouvrirTablette);
 document.getElementById("raccourci-tablette").addEventListener("click", ouvrirTablette);
 document.getElementById("bouton-quitter-tablette").addEventListener("click", fermerTablette);
-document.getElementById("bouton-annuler-tablette").addEventListener("click", annulerDernierRetrait);
+pileTablette.addEventListener("click", function (evenement) {
+  const bouton = evenement.target.closest("[data-annuler]");
+  if (bouton) {
+    annulerRetrait(Number(bouton.dataset.annuler));
+  }
+});
 
 boutonPhotosTablette.addEventListener("click", function () {
   modePhotos = !modePhotos;
