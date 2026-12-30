@@ -84,6 +84,12 @@ function ouvrirTablette() {
     categorieTablette = categories[0] || null;
   }
   modePhotos = false;
+  afficheSoiree = false;
+  vueGrille.classList.remove("cache");
+  vueSoiree.classList.add("cache");
+  ongletsTablette.classList.remove("cache");
+  boutonSoiree.textContent = "Soirée";
+  boutonSoiree.classList.remove("actif");
   ecranTablette.classList.remove("cache");
   document.body.classList.add("tablette-ouverte");   // empêche la page derrière de défiler
   dessinerTablette();
@@ -133,7 +139,7 @@ function dessinerTablette() {
   }).join("") || `<p class="aide">Aucun produit dans cette catégorie.</p>`;
 
   // Le bouton Photos : seulement pour le responsable (ou s'il n'y a pas encore de code)
-  boutonPhotosTablette.classList.toggle("cache", estVerrouille());
+  boutonPhotosTablette.classList.toggle("cache", estVerrouille() || afficheSoiree);
   boutonPhotosTablette.classList.toggle("actif", modePhotos);
   boutonPhotosTablette.textContent = modePhotos ? "Terminer les photos" : "Photos";
   ecranTablette.classList.toggle("mode-photos", modePhotos);
@@ -206,35 +212,50 @@ function annulerRetrait(id) {
   clearTimeout(retrait.minuteur);
   retraitsAnnulables = retraitsAnnulables.filter(function (r) { return r.id !== id; });
 
-  const produit = produitParNom(retrait.nom);
+  const produit = rendreAuStock(retrait.nom, retrait.nombre, null);
   if (produit) {
-    produit.quantite = produit.quantite + retrait.nombre;
-    // Les retraits du produit peuvent être sur plusieurs lignes de l'historique
-    // (ex. : Campari, Aperol, Campari) : on les reprend de la plus récente à la plus ancienne
-    let aRendre = retrait.nombre;
-    for (let i = 0; i < mouvements.length && aRendre > 0; i++) {
-      const ligne = mouvements[i];
-      if (ligne.produit !== produit.nom || ligne.type !== "Vente") {
-        continue;
-      }
-      const repris = Math.min(aRendre, -ligne.ecart);
-      ligne.ecart = ligne.ecart + repris;
-      aRendre = aRendre - repris;
-      if (ligne.ecart === 0) {
-        mouvements.splice(i, 1);   // cette ligne de vente est entièrement annulée
-        i = i - 1;
-      }
-    }
-    // La quantité "après" de la dernière ligne de ce produit doit rester juste
-    const derniere = mouvements.find(function (m) { return m.produit === produit.nom; });
-    if (derniere && derniere.type === "Vente") {
-      derniere.apres = produit.quantite;
-    }
-    enregistrerTout();
     montrerInfo("Annulé : " + produit.nom + " remis à " + produit.quantite + ".");
   }
   dessinerPile();
   dessinerTablette();
+}
+
+// Remettre des bouteilles dans le stock et effacer les ventes correspondantes de l'historique.
+// Les retraits d'un produit peuvent être sur plusieurs lignes (ex. : Campari, Aperol, Campari) :
+// on les reprend de la plus récente à la plus ancienne. "depuis" (une date) limite aux ventes
+// faites après cette date (pour le récap de la soirée) ; null = pas de limite.
+// Renvoie le produit, ou null.
+function rendreAuStock(nom, nombre, depuis) {
+  const produit = produitParNom(nom);
+  if (!produit) {
+    return null;
+  }
+  let aRendre = nombre;
+  for (let i = 0; i < mouvements.length && aRendre > 0; i++) {
+    const ligne = mouvements[i];
+    if (depuis && new Date(ligne.date) < depuis) {
+      break;   // les mouvements sont du plus récent au plus ancien : on est sorti de la période
+    }
+    if (ligne.produit !== nom || ligne.type !== "Vente") {
+      continue;
+    }
+    const repris = Math.min(aRendre, -ligne.ecart);
+    ligne.ecart = ligne.ecart + repris;
+    aRendre = aRendre - repris;
+    if (ligne.ecart === 0) {
+      mouvements.splice(i, 1);   // cette ligne de vente est entièrement annulée
+      i = i - 1;
+    }
+  }
+  const rendu = nombre - aRendre;
+  produit.quantite = produit.quantite + rendu;
+  // La quantité "après" de la dernière ligne de ce produit doit rester juste
+  const derniere = mouvements.find(function (m) { return m.produit === nom; });
+  if (derniere && derniere.type === "Vente") {
+    derniere.apres = produit.quantite;
+  }
+  enregistrerTout();
+  return produit;
 }
 
 // Le délai est passé : la ligne disparaît (le retrait reste dans l'historique)
@@ -386,6 +407,9 @@ allerA = function (page, fournisseur) {
   allerAAvantTablette(page, fournisseur);
   if (!ecranTablette.classList.contains("cache")) {
     dessinerTablette();
+    if (afficheSoiree) {
+      dessinerSoiree();
+    }
   }
 };
 setInterval(function () {
@@ -393,3 +417,175 @@ setInterval(function () {
     dessinerTablette();
   }
 }, 30000);
+
+
+// =====================================================================
+// LE RÉCAP DE LA SOIRÉE (version 4.5)
+// =====================================================================
+// Bouton "Soirée" en haut du mode tablette (ou "Fin de soirée" dans le menu) :
+// la liste de tout ce qui a été retiré depuis le début de la soirée, produit par produit.
+// En fin de service, on vérifie : un produit compté en trop → "−1" le remet en stock ;
+// un oubli → "+1" le retire. Puis "Clôturer la soirée" : la prochaine soirée repart de zéro.
+//
+// Le début de la soirée = la dernière clôture, ou à défaut 6 h du matin (une soirée qui
+// finit après minuit compte encore pour la veille).
+const CLE_CLOTURE = "stock-bar-cloture-soiree";
+CLES_SYNCHRO.push(CLE_CLOTURE);
+
+const vueGrille = document.getElementById("vue-grille-tablette");
+const vueSoiree = document.getElementById("vue-soiree-tablette");
+const listeSoiree = document.getElementById("liste-soiree");
+const resumeSoiree = document.getElementById("resume-soiree");
+const boutonSoiree = document.getElementById("bouton-soiree-tablette");
+let afficheSoiree = false;
+let attenteCloture = false;
+let minuteurCloture = null;
+
+// Le début de la soirée en cours
+function debutSoiree() {
+  const maintenant = new Date();
+  const sixHeures = new Date(maintenant);
+  sixHeures.setHours(6, 0, 0, 0);
+  if (maintenant < sixHeures) {
+    sixHeures.setDate(sixHeures.getDate() - 1);   // entre minuit et 6 h : la soirée a commencé la veille
+  }
+  const cloture = lireCle(CLE_CLOTURE);
+  const dateCloture = cloture ? new Date(cloture) : null;
+  // La dernière clôture compte si elle est plus récente que 6 h du matin
+  return dateCloture && dateCloture > sixHeures ? dateCloture : sixHeures;
+}
+
+// Les retraits de la soirée, regroupés par produit : [{ nom, total, heures: ["21:04", ...] }]
+function retraitsDeLaSoiree() {
+  const debut = debutSoiree();
+  const parProduit = {};
+  mouvements.forEach(function (m) {
+    if (m.type !== "Vente" || new Date(m.date) < debut) {
+      return;
+    }
+    if (!parProduit[m.produit]) {
+      parProduit[m.produit] = { nom: m.produit, total: 0, heures: [] };
+    }
+    parProduit[m.produit].total += -m.ecart;
+    parProduit[m.produit].heures.push(new Date(m.date).toLocaleTimeString("fr-BE", { hour: "2-digit", minute: "2-digit" }));
+  });
+  return Object.values(parProduit).sort(function (a, b) {
+    return b.total - a.total || a.nom.localeCompare(b.nom, "fr");
+  });
+}
+
+function dessinerSoiree() {
+  const debut = debutSoiree();
+  const liste = retraitsDeLaSoiree();
+  const total = liste.reduce(function (somme, l) { return somme + l.total; }, 0);
+  const valeur = liste.reduce(function (somme, l) {
+    const produit = produitParNom(l.nom);
+    return somme + l.total * (produit && produit.prixAchat ? produit.prixAchat : 0);
+  }, 0);
+  resumeSoiree.textContent = "Depuis le " + debut.toLocaleString("fr-BE", { weekday: "long", hour: "2-digit", minute: "2-digit" }) +
+    " : " + total + " bouteille(s) retirée(s), " + liste.length + " produit(s)" +
+    (valeur > 0 ? ", " + enEuros(valeur) + " au prix d'achat" : "") + ".";
+
+  if (liste.length === 0) {
+    listeSoiree.innerHTML = `<p class="aide">Rien n'a été retiré pour l'instant.</p>`;
+    return;
+  }
+  listeSoiree.innerHTML = liste.map(function (l) {
+    const produit = produitParNom(l.nom);
+    // Les heures, de la plus ancienne à la plus récente (on en montre 8 au maximum)
+    const heures = l.heures.slice().reverse();
+    const texteHeures = heures.slice(0, 8).join(", ") + (heures.length > 8 ? "..." : "");
+    return `<div class="ligne-soiree">
+      <div class="infos-soiree">
+        <strong>${echapperTablette(l.nom)}</strong>
+        <span class="aide">${texteHeures}${produit ? " · reste " + produit.quantite : ""}</span>
+      </div>
+      <button type="button" class="bouton-secondaire" data-soiree-moins="${echapperTablette(l.nom)}" aria-label="Un de moins">−1</button>
+      <span class="total-soiree">${l.total}</span>
+      <button type="button" class="bouton-secondaire" data-soiree-plus="${echapperTablette(l.nom)}" aria-label="Un de plus">+1</button>
+    </div>`;
+  }).join("");
+}
+
+function montrerSoiree(oui) {
+  afficheSoiree = oui;
+  vueGrille.classList.toggle("cache", oui);
+  vueSoiree.classList.toggle("cache", !oui);
+  ongletsTablette.classList.toggle("cache", oui);
+  boutonPhotosTablette.classList.toggle("cache", oui || estVerrouille());
+  boutonSoiree.textContent = oui ? "Retour aux produits" : "Soirée";
+  boutonSoiree.classList.toggle("actif", oui);
+  if (oui) {
+    modePhotos = false;
+    // Les lignes "Annuler" de la tablette disparaissent : dans le récap, on corrige avec −1 / +1
+    // (sinon on pourrait remettre deux fois la même bouteille)
+    viderPile();
+    dessinerSoiree();
+  } else {
+    dessinerTablette();
+  }
+  remettreBoutonCloture();
+}
+
+boutonSoiree.addEventListener("click", function () {
+  montrerSoiree(!afficheSoiree);
+});
+
+// "Fin de soirée" dans le menu : ouvre le mode tablette directement sur le récap
+document.getElementById("bouton-fin-soiree").addEventListener("click", function () {
+  ouvrirTablette();
+  montrerSoiree(true);
+});
+
+// −1 : compté en trop, on le remet en stock. +1 : oublié, on le retire.
+listeSoiree.addEventListener("click", function (evenement) {
+  const moins = evenement.target.closest("[data-soiree-moins]");
+  const plus = evenement.target.closest("[data-soiree-plus]");
+  if (moins) {
+    const produit = rendreAuStock(moins.dataset.soireeMoins, 1, debutSoiree());
+    if (produit) {
+      montrerInfo(produit.nom + " : 1 remis en stock (reste " + produit.quantite + ").");
+    }
+  } else if (plus) {
+    const produit = produitParNom(plus.dataset.soireePlus);
+    if (!produit) {
+      return;
+    }
+    if (produit.quantite <= 0) {
+      montrerInfo(produit.nom + " est déjà à 0 : impossible d'en retirer un de plus.");
+      return;
+    }
+    const avant = produit.quantite;
+    produit.quantite = avant - 1;
+    noterMouvement(produit.nom, "Vente", avant, produit.quantite);
+    enregistrerTout();
+    montrerInfo(produit.nom + " : 1 de plus retiré (reste " + produit.quantite + ").");
+  } else {
+    return;
+  }
+  dessinerSoiree();
+});
+
+// Clôturer : la soirée suivante repartira de zéro (en deux pressions, pour éviter une erreur)
+const boutonCloture = document.getElementById("bouton-cloturer-soiree");
+function remettreBoutonCloture() {
+  attenteCloture = false;
+  clearTimeout(minuteurCloture);
+  boutonCloture.textContent = "Clôturer la soirée";
+  boutonCloture.classList.remove("a-confirmer");
+}
+boutonCloture.addEventListener("click", function () {
+  if (!attenteCloture) {
+    attenteCloture = true;
+    boutonCloture.textContent = "Sûr ? Appuie encore pour clôturer";
+    boutonCloture.classList.add("a-confirmer");
+    minuteurCloture = setTimeout(remettreBoutonCloture, 5000);
+    return;
+  }
+  remettreBoutonCloture();
+  const liste = retraitsDeLaSoiree();
+  const total = liste.reduce(function (somme, l) { return somme + l.total; }, 0);
+  localStorage.setItem(CLE_CLOTURE, new Date().toISOString());
+  montrerInfo("Soirée clôturée : " + total + " bouteille(s) retirée(s). La prochaine soirée repart de zéro.");
+  dessinerSoiree();
+});
