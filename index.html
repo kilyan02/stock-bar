@@ -22,7 +22,7 @@
   <!-- L'EN-TÊTE : le nom de la page à gauche, le bouton responsable et le bouton du menu à droite -->
   <header>
     <div>
-      <p class="nom-appli"><span id="nom-etablissement">Stock du bar</span> - version 4.4.1<span id="etat-synchro"></span></p>
+      <p class="nom-appli"><span id="nom-etablissement">Stock du bar</span> - version 4.5<span id="etat-synchro"></span></p>
       <h1 id="titre-page">Accueil</h1>
     </div>
     <div class="boutons-entete">
@@ -50,6 +50,7 @@
     <button type="button" class="lien-menu" data-page="livraison">Livraison reçue</button>
     <button type="button" class="lien-menu" data-page="perte">Perte ou casse</button>
     <button type="button" class="lien-menu" id="bouton-mode-tablette">Mode tablette (bar)</button>
+    <button type="button" class="lien-menu" id="bouton-fin-soiree">Fin de soirée</button>
 
     <p class="menu-section">Stock</p>
     <button type="button" class="lien-menu" data-page="stock" data-fournisseur="">Tout le stock</button>
@@ -596,11 +597,23 @@
   <div id="ecran-tablette" class="cache">
     <div class="barre-tablette">
       <div id="onglets-tablette"></div>
+      <button type="button" id="bouton-soiree-tablette" class="bouton-secondaire">Soirée</button>
       <button type="button" id="bouton-photos-tablette" class="bouton-secondaire">Photos</button>
       <button type="button" id="bouton-quitter-tablette" class="bouton-secondaire">Quitter</button>
     </div>
-    <p id="aide-tablette"></p>
-    <div id="grille-tablette"></div>
+    <div id="vue-grille-tablette" class="vue-tablette">
+      <p id="aide-tablette"></p>
+      <div id="grille-tablette"></div>
+    </div>
+    <!-- Version 4.5 : le récap de la soirée (ce qui a été retiré depuis le début du service) -->
+    <div id="vue-soiree-tablette" class="vue-tablette cache">
+      <h2>Fin de soirée</h2>
+      <p id="resume-soiree" class="aide"></p>
+      <p class="aide">Vérifie chaque ligne : <strong>−1</strong> si un produit a été compté en trop (il revient en stock),
+        <strong>+1</strong> si un retrait a été oublié.</p>
+      <div id="liste-soiree"></div>
+      <button type="button" id="bouton-cloturer-soiree">Clôturer la soirée</button>
+    </div>
     <!-- Une ligne "Annuler" par produit touché, chacune avec son compte à rebours -->
     <div id="pile-tablette"></div>
     <input type="file" id="champ-photo-tablette" accept="image/*" class="cache">
