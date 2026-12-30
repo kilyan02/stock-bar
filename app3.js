@@ -1183,6 +1183,8 @@ async function telechargerRecapExcel(cle) {
       { "Information": "Bouteilles livrées", "Valeur": recap.totalLivraisons },
       { "Information": "Valeur du stock HTVA (€)", "Valeur": recap.valeurFin }
     ],
+    // Version 4.6 : chaque jour, chaque bouteille sortie, semaine par semaine (voir rapport.js)
+    "Détail jour par jour": typeof lignesExcelDetail === "function" ? lignesExcelDetail(cle) : [],
     "Par jour": recap.ventesParJour.map(function (l) {
       return { "Jour": new Date(l.jour + "T00:00:00").toLocaleDateString("fr-BE"), "Bouteilles vendues": l.quantite };
     }),
