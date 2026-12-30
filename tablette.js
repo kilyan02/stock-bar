@@ -42,6 +42,7 @@ const MAX_BANDEAUX = 4;   // au-delà, les plus anciens disparaissent
 const boutonPhotosTablette = document.getElementById("bouton-photos-tablette");
 const champPhotoTablette = document.getElementById("champ-photo-tablette");
 const aideTablette = document.getElementById("aide-tablette");
+const compteurTablette = document.getElementById("compteur-tablette");
 
 let categorieTablette = null;   // l'onglet ouvert
 let modePhotos = false;         // true = toucher une case ajoute une photo (au lieu de retirer 1)
@@ -71,7 +72,7 @@ function resteCourt(produit) {
   if (produit.quantite <= 0) {
     return "épuisé";
   }
-  return "reste " + produit.quantite;
+  return "reste " + produit.quantite + (estACommander(produit) ? " · à commander" : "");
 }
 
 // ---------------------------------------------------------------------
@@ -130,13 +131,20 @@ function dessinerTablette() {
     const visuel = photo
       ? `<img src="${echapperTablette(photo)}" alt="" loading="lazy" draggable="false">`
       : `<span class="initiale-tablette">${echapperTablette(p.nom)}</span>`;
-    const classes = "case-tablette" + (p.quantite <= 0 ? " epuise" : "") + (photo ? " avec-photo" : "");
+    // Version 4.9 : un bord orange quand le produit est passé sous son seuil (à commander)
+    const classes = "case-tablette" + (p.quantite <= 0 ? " epuise" : "") + (photo ? " avec-photo" : "") +
+      (p.quantite > 0 && estACommander(p) ? " a-commander" : "");
     return `<button type="button" class="${classes}" data-nom="${echapperTablette(p.nom)}" style="--couleur-categorie: ${couleur}">
       <span class="visuel-tablette">${visuel}</span>
       <span class="nom-tablette">${echapperTablette(p.nom)}</span>
       <span class="reste-tablette">${resteCourt(p)}</span>
     </button>`;
   }).join("") || `<p class="aide">Aucun produit dans cette catégorie.</p>`;
+
+  // Le compteur "À commander (3)" en haut de l'écran
+  const nombreACommander = produits.filter(estACommander).length;
+  compteurTablette.textContent = "À commander : " + nombreACommander;
+  compteurTablette.classList.toggle("cache", nombreACommander === 0 || afficheSoiree);
 
   // Le bouton Photos : seulement pour le responsable (ou s'il n'y a pas encore de code)
   boutonPhotosTablette.classList.toggle("cache", estVerrouille() || afficheSoiree);
@@ -167,9 +175,14 @@ function retirerUn(nom) {
     return;
   }
   const avant = produit.quantite;
+  const dejaACommander = estACommander(produit);
   produit.quantite = avant - 1;
   noterMouvement(produit.nom, "Vente", avant, produit.quantite);
   enregistrerTout();
+  // Le produit vient de passer sous son seuil : on prévient tout de suite
+  if (!dejaACommander && estACommander(produit)) {
+    montrerInfo(produit.nom + (produit.quantite === 0 ? " est épuisé" : " passe sous le seuil") + " : à commander.");
+  }
 
   // Le même produit déjà dans la pile : on additionne sur sa ligne (et son compte à rebours repart)
   let retrait = retraitsAnnulables.find(function (r) { return r.nom === produit.nom; });
@@ -374,6 +387,12 @@ pileTablette.addEventListener("click", function (evenement) {
   }
 });
 
+// Toucher le compteur : la liste de ce qui est à commander (pour prévenir le responsable)
+compteurTablette.addEventListener("click", function () {
+  const noms = produits.filter(estACommander).map(function (p) { return p.nom; });
+  montrerInfo("À commander : " + noms.slice(0, 8).join(", ") + (noms.length > 8 ? " et " + (noms.length - 8) + " autre(s)" : "") + ".");
+});
+
 boutonPhotosTablette.addEventListener("click", function () {
   modePhotos = !modePhotos;
   dessinerTablette();
@@ -513,6 +532,7 @@ function montrerSoiree(oui) {
   vueSoiree.classList.toggle("cache", !oui);
   ongletsTablette.classList.toggle("cache", oui);
   boutonPhotosTablette.classList.toggle("cache", oui || estVerrouille());
+  compteurTablette.classList.toggle("cache", oui || produits.filter(estACommander).length === 0);
   boutonSoiree.textContent = oui ? "Retour aux produits" : "Soirée";
   boutonSoiree.classList.toggle("actif", oui);
   if (oui) {
