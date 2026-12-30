@@ -911,13 +911,30 @@ function afficherCommandesDuJour() {
   }
   commandesProchaines.innerHTML = html || `<p class="aide">Aucun jour de commande réglé.</p>`;
 
-  // 3. SANS JOUR FIXE : seulement les fournisseurs qui ont quelque chose à commander
+  // 3. AU BESOIN (version 4.3) : les fournisseurs sans jour de commande (ex. : Romboots).
+  // On les commande quand il le faut : la carte le rappelle, montre ceux qui ont quelque chose
+  // à commander, et cite les autres pour penser à vérifier leur stock.
   let htmlSansJour = "";
+  const rienACommander = [];
   fournisseurs.forEach(function (fournisseur, position) {
-    if (fournisseur.jours.length === 0 && produitsACommander(fournisseur.nom).length > 0) {
-      htmlSansJour += ligneFournisseurDuJour(fournisseur, position, false);
+    if (fournisseur.jours.length > 0 || fournisseur.nom === NOM_A_DEFINIR) {
+      return;
+    }
+    const nombreProduits = produits.filter(function (produit) {
+      return produit.fournisseur === fournisseur.nom;
+    }).length;
+    if (nombreProduits === 0) {
+      return;   // fournisseur sans produit : rien à surveiller
+    }
+    if (produitsACommander(fournisseur.nom).length > 0) {
+      htmlSansJour += ligneFournisseurDuJour(fournisseur, position, true);
+    } else {
+      rienACommander.push(fournisseur.titre);
     }
   });
+  if (rienACommander.length > 0) {
+    htmlSansJour += `<p class="aide">Rien à commander pour l'instant chez : ${rienACommander.join(", ")}.</p>`;
+  }
   commandesSansJour.innerHTML = htmlSansJour;
   carteSansJour.classList.toggle("cache", htmlSansJour === "");
 
