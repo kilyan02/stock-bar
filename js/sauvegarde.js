@@ -179,8 +179,10 @@ boutonReinitialiser.addEventListener("click", function () {
 
   // Une seule ligne dans l'historique pour toute la remise à zéro
   mouvements.unshift({
+    id: nouvelIdentifiant(),
+    appareil: APPAREIL,
     date: new Date().toISOString(),
-    produit: "Tout le stock remis à zéro",
+    produit: NOM_REMISE_A_ZERO,
     type: "Inventaire",
     ecart: 0,
     apres: null

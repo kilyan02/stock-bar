@@ -12,7 +12,7 @@
 // Les données ne sont pas touchées (elles sont dans l'appareil et en ligne, pas dans ces fichiers).
 
 // À changer à chaque nouvelle version, ici ET dans version.json (l'en-tête de l'appli suit tout seul)
-const VERSION_APPLI = "4.10.0";
+const VERSION_APPLI = "4.11.0";
 
 // Les fichiers du site à retélécharger : la page, le manifeste, et tous les fichiers CSS et JavaScript
 // chargés par index.html (la liste se fait toute seule : rien à ajouter ici pour un nouveau fichier)

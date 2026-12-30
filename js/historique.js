@@ -15,12 +15,14 @@ function noterMouvement(nomProduit, type, avant, apres, motif) {
 
   // Regroupement : même produit, il y a moins de 2 minutes, et ni l'un ni l'autre n'est un inventaire
   // => on additionne sur la même ligne.
+  // (version 4.11 : seulement avec une ligne faite sur CET appareil ; une vente de la tablette ne se
+  //  mélange jamais avec une vente du téléphone, pour que la synchronisation garde les deux)
   // - 5 clics sur − = une seule ligne "Vente −5" ;
   // - un + par erreur corrigé tout de suite par un − = rien (ce n'était ni une livraison, ni une vente).
   // (version 3.0 : seules les ventes et livraisons se regroupent ; une perte reste toujours sur sa ligne)
   const typesRegroupables = ["Livraison", "Vente"];
   const regroupable = dernier && typesRegroupables.includes(type) && typesRegroupables.includes(dernier.type) &&
-    dernier.produit === nomProduit;
+    dernier.produit === nomProduit && dernier.appareil === APPAREIL;
   if (regroupable) {
     const ecoule = maintenant - new Date(dernier.date);   // en millisecondes
     if (ecoule < 2 * 60 * 1000) {
@@ -39,6 +41,8 @@ function noterMouvement(nomProduit, type, avant, apres, motif) {
 
   // Sinon : nouvelle ligne, ajoutée AU DÉBUT de la liste (unshift)
   const ligne = {
+    id: nouvelIdentifiant(),   // version 4.11 : pour que la synchronisation reconnaisse chaque ligne
+    appareil: APPAREIL,
     date: maintenant.toISOString(),
     produit: nomProduit,
     type: type,

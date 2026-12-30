@@ -1,5 +1,5 @@
 // =====================================================================
-// SYNCHRO.JS - LA SYNCHRONISATION EN LIGNE (version 4.0)
+// SYNCHRO.JS - LA SYNCHRONISATION EN LIGNE (version 4.11)
 // =====================================================================
 // But : que le téléphone, le PC et la tablette aient les mêmes données.
 //
@@ -11,8 +11,10 @@
 //    (une "base de données" en ligne), dans une seule ligne de la table "etablissements".
 // 4. À l'ouverture, quand on revient sur l'appli, et toutes les minutes, l'appli regarde
 //    si un autre appareil a envoyé une version plus récente. Si oui, elle la prend.
-// 5. Si deux appareils ont changé des choses en même temps, c'est la modification
-//    la plus récente qui gagne.
+// 5. Si deux appareils ont changé des choses en même temps (version 4.11) : on FUSIONNE au lieu
+//    d'écraser. Les ventes faites des deux côtés sont toutes gardées (voir fusion.js).
+//    Avant d'envoyer, on vérifie que personne n'a écrit en ligne depuis notre dernière lecture ;
+//    sinon on relit, on fusionne, et on renvoie.
 //
 // Ce fichier utilise les variables (produits, mouvements, apparence...) et les fonctions
 // (charger, lireCle, allerA...) des autres fichiers.
@@ -32,6 +34,17 @@ const CLES_SYNCHRO = [
 // - la date du dernier changement fait sur l'appareil et pas encore envoyé
 const CLE_SYNCHRO_BASE = "stock-bar-synchro-base";
 const CLE_SYNCHRO_MODIF = "stock-bar-synchro-modif";
+// Version 4.11 : une copie des données telles qu'elles étaient à la dernière synchronisation réussie.
+// C'est la "version commune" qui permet de savoir qui a changé quoi (voir fusion.js).
+const CLE_SYNCHRO_COPIE = "stock-bar-synchro-copie";
+
+function lireCopie() {
+  return lireJSON(lireCle(CLE_SYNCHRO_COPIE), null);
+}
+
+function enregistrerCopie(donnees) {
+  ecrireCle(CLE_SYNCHRO_COPIE, JSON.stringify(donnees || {}));
+}
 
 // Les pages où l'on peut remplacer les données sans gêner (pas de saisie en cours)
 const PAGES_SANS_SAISIE = ["accueil", "commander", "stock", "historique", "responsable", "recaps"];
@@ -112,22 +125,41 @@ function donneesDeLAppareil() {
 
 // Recopier dans l'appareil la version venue d'internet, puis réafficher l'appli
 function appliquerVersionEnLigne(ligne) {
+  // D'abord oublier la version en attente : le réaffichage (allerA) l'appliquerait encore une fois
+  remplacementEnAttente = null;
+  ecrireCle(CLE_SYNCHRO_BASE, ligne.mis_a_jour);
+  enregistrerCopie(ligne.donnees);
+  ecrireDonneesLocales(ligne.donnees || {});
+  ecrireCle(CLE_SYNCHRO_MODIF, null);
+}
+
+// Version 4.11 : fusionner nos changements avec ceux d'un autre appareil (voir fusion.js).
+// Après la fusion, l'appareil contient TOUT : la version en ligne + nos changements.
+// La version en ligne devient la nouvelle "version commune" ; nos changements restent "à envoyer".
+function fusionnerAvecLaVersionEnLigne(enLigne) {
+  const fusion = fusionnerDonnees(lireCopie(), donneesDeLAppareil(), enLigne.donnees || {}, CLES_SYNCHRO);
+  remplacementEnAttente = null;
+  ecrireCle(CLE_SYNCHRO_BASE, enLigne.mis_a_jour);
+  enregistrerCopie(enLigne.donnees);
+  ecrireCle(CLE_SYNCHRO_MODIF, new Date().toISOString());
+  ecrireDonneesLocales(fusion);
+}
+
+// Écrire des données dans l'appareil (sans les compter comme un changement local), les relire et réafficher
+function ecrireDonneesLocales(donnees) {
   ecritureDepuisLeServeur = true;
   try {
     CLES_SYNCHRO.forEach(function (cle) {
-      const texte = ligne.donnees ? ligne.donnees[cle] : undefined;
+      const texte = donnees[cle];
       if (typeof texte === "string") {
         localStorage.setItem(cle, texte);
       } else {
-        localStorage.removeItem(cle);   // la donnée n'existe plus en ligne
+        localStorage.removeItem(cle);   // la donnée n'existe plus
       }
     });
   } finally {
     ecritureDepuisLeServeur = false;
   }
-  ecrireCle(CLE_SYNCHRO_BASE, ligne.mis_a_jour);
-  ecrireCle(CLE_SYNCHRO_MODIF, null);
-  remplacementEnAttente = null;
 
   // On relit toutes les données, comme au démarrage de l'appli
   produits = charger(CLE_ENREGISTREMENT, []);
@@ -177,7 +209,7 @@ function appliquerVersionEnAttente() {
 // ---------------------------------------------------------------------
 // 3. SYNCHRONISER
 // ---------------------------------------------------------------------
-// Comparer l'appareil et la version en ligne, puis envoyer ou recevoir.
+// Comparer l'appareil et la version en ligne, puis envoyer, recevoir ou fusionner.
 // "parLUtilisateur" = true quand on a touché un bouton : on remplace alors tout de suite.
 async function synchroniser(parLUtilisateur) {
   if (!clientSupabase || !utilisateurSynchro || synchroEnCours) {
@@ -190,43 +222,67 @@ async function synchroniser(parLUtilisateur) {
   synchroEnCours = true;
   afficherEtatSynchro("synchronisation...");
   try {
-    // 1. Lire la version en ligne (une seule ligne : celle du compte connecté)
-    const lecture = await clientSupabase
-      .from("etablissements")
-      .select("donnees, mis_a_jour")
-      .eq("proprietaire", utilisateurSynchro.id)
-      .maybeSingle();
-    if (lecture.error) {
-      throw lecture.error;
-    }
-    const enLigne = lecture.data;   // null s'il n'y a encore rien en ligne
-    const base = lireCle(CLE_SYNCHRO_BASE);
-    const modif = lireCle(CLE_SYNCHRO_MODIF);
+    // Jusqu'à 3 essais : si un autre appareil écrit pendant qu'on envoie, on recommence (relire, fusionner)
+    for (let essai = 0; essai < 3; essai++) {
+      const enLigne = await lireVersionEnLigne();   // null s'il n'y a encore rien en ligne
+      const base = lireCle(CLE_SYNCHRO_BASE);
+      const modif = lireCle(CLE_SYNCHRO_MODIF);
 
-    if (!enLigne) {
-      // Rien en ligne : cet appareil envoie ses données (premier appareil connecté)
-      await envoyer();
-    } else if (base === null) {
-      // Premier branchement de CET appareil alors que des données existent déjà en ligne :
-      // on demande lesquelles garder
-      demanderQuelleVersionGarder(enLigne);
-    } else if (memeDate(enLigne.mis_a_jour, base)) {
-      // Personne d'autre n'a rien envoyé depuis notre dernière synchronisation
-      if (modif) {
-        await envoyer();
+      if (!enLigne) {
+        // Rien en ligne : cet appareil envoie ses données (premier appareil connecté)
+        await envoyerSansCondition();
+        break;
       }
-    } else {
+      if (base === null) {
+        // Premier branchement de CET appareil alors que des données existent déjà en ligne :
+        // on demande lesquelles garder
+        demanderQuelleVersionGarder(enLigne);
+        break;
+      }
+      if (memeDate(enLigne.mis_a_jour, base)) {
+        // Personne d'autre n'a rien envoyé depuis notre dernière synchronisation
+        if (!modif) {
+          if (!lireCopie()) {
+            enregistrerCopie(enLigne.donnees);   // appareil passé à la version 4.11 : on prend la copie maintenant
+          }
+          break;
+        }
+        // On envoie... seulement si la version en ligne n'a toujours pas changé
+        if (await envoyerSiInchange(base)) {
+          break;
+        }
+        continue;   // quelqu'un a écrit entre-temps : on recommence (on va relire et fusionner)
+      }
+
       // Un autre appareil a envoyé une version plus récente
-      const enLigneEstPlusRecent = !modif || new Date(enLigne.mis_a_jour) >= new Date(modif);
-      if (enLigneEstPlusRecent) {
+      if (!modif) {
+        // Rien à envoyer de notre côté : on prend simplement la version en ligne
         if (parLUtilisateur || peutRemplacerMaintenant()) {
           appliquerVersionEnLigne(enLigne);
         } else {
           remplacementEnAttente = enLigne;   // on attendra la fin de la saisie
         }
-      } else {
-        await envoyer();   // nos changements sont plus récents : ils gagnent
+        break;
       }
+      if (!lireCopie()) {
+        // Pas encore de copie (appareil qui vient de passer à la version 4.11) : comme avant,
+        // la modification la plus récente gagne
+        if (new Date(enLigne.mis_a_jour) >= new Date(modif)) {
+          if (parLUtilisateur || peutRemplacerMaintenant()) {
+            appliquerVersionEnLigne(enLigne);
+          } else {
+            remplacementEnAttente = enLigne;
+          }
+        } else {
+          await envoyerSansCondition();
+        }
+        break;
+      }
+      if (!parLUtilisateur && !peutRemplacerMaintenant()) {
+        break;   // une saisie est en cours : on fusionnera à la prochaine synchronisation
+      }
+      // Les deux appareils ont changé des choses : on fusionne, puis on renvoie (tour suivant)
+      fusionnerAvecLaVersionEnLigne(enLigne);
     }
     afficherEtatSynchro();
   } catch (erreur) {
@@ -240,24 +296,64 @@ async function synchroniser(parLUtilisateur) {
   }
 }
 
-// Envoyer toutes les données de l'appareil en ligne
-async function envoyer() {
-  const maintenant = new Date().toISOString();
+// Lire la version en ligne (une seule ligne : celle du compte connecté)
+async function lireVersionEnLigne() {
+  const lecture = await clientSupabase
+    .from("etablissements")
+    .select("donnees, mis_a_jour")
+    .eq("proprietaire", utilisateurSynchro.id)
+    .maybeSingle();
+  if (lecture.error) {
+    throw lecture.error;
+  }
+  return lecture.data;
+}
+
+// Après un envoi réussi : la date de la version en ligne, la copie, et "rien à envoyer"
+// (sauf si quelque chose a changé ici pendant l'envoi)
+function envoiReussi(dateEnLigne, donneesEnvoyees, modifAvantEnvoi) {
+  ecrireCle(CLE_SYNCHRO_BASE, dateEnLigne);
+  enregistrerCopie(donneesEnvoyees);
+  remplacementEnAttente = null;   // nos données sont la dernière version : rien n'a plus à attendre
+  if (lireCle(CLE_SYNCHRO_MODIF) === modifAvantEnvoi) {
+    ecrireCle(CLE_SYNCHRO_MODIF, null);
+  }
+}
+
+// Envoyer nos données, à condition que la version en ligne soit toujours celle qu'on connaît ("base").
+// Renvoie false si un autre appareil a écrit entre-temps (rien n'est alors envoyé).
+async function envoyerSiInchange(base) {
+  const donnees = donneesDeLAppareil();
+  const modifAvantEnvoi = lireCle(CLE_SYNCHRO_MODIF);
   const envoi = await clientSupabase
     .from("etablissements")
-    .upsert({ proprietaire: utilisateurSynchro.id, donnees: donneesDeLAppareil(), mis_a_jour: maintenant })
+    .update({ donnees: donnees, mis_a_jour: new Date().toISOString() })
+    .eq("proprietaire", utilisateurSynchro.id)
+    .eq("mis_a_jour", base)
+    .select("mis_a_jour");
+  if (envoi.error) {
+    throw envoi.error;
+  }
+  if (!envoi.data || envoi.data.length === 0) {
+    return false;   // la version en ligne a changé : personne n'est écrasé
+  }
+  envoiReussi(envoi.data[0].mis_a_jour, donnees, modifAvantEnvoi);
+  return true;
+}
+
+// Envoyer nos données sans condition (premier envoi, ou choix explicite de les garder)
+async function envoyerSansCondition() {
+  const donnees = donneesDeLAppareil();
+  const modifAvantEnvoi = lireCle(CLE_SYNCHRO_MODIF);
+  const envoi = await clientSupabase
+    .from("etablissements")
+    .upsert({ proprietaire: utilisateurSynchro.id, donnees: donnees, mis_a_jour: new Date().toISOString() })
     .select("mis_a_jour")
     .single();
   if (envoi.error) {
     throw envoi.error;
   }
-  ecrireCle(CLE_SYNCHRO_BASE, envoi.data.mis_a_jour);
-  remplacementEnAttente = null;   // nos données viennent de gagner : une version plus ancienne n'a plus à attendre
-  // On efface "changement à envoyer" seulement si rien n'a changé pendant l'envoi
-  const modif = lireCle(CLE_SYNCHRO_MODIF);
-  if (!modif || new Date(modif) <= new Date(maintenant)) {
-    ecrireCle(CLE_SYNCHRO_MODIF, null);
-  }
+  envoiReussi(envoi.data.mis_a_jour, donnees, modifAvantEnvoi);
 }
 
 // Deux dates identiques ? (Supabase peut les écrire un peu autrement : "Z" ou "+00:00")
@@ -285,7 +381,7 @@ function demanderQuelleVersionGarder(enLigne) {
   } else {
     ecrireCle(CLE_SYNCHRO_BASE, enLigne.mis_a_jour);
     ecrireCle(CLE_SYNCHRO_MODIF, new Date().toISOString());
-    envoyer().then(function () {
+    envoyerSansCondition().then(function () {
       afficherEtatSynchro();
       ecrireMessageSynchro("succes", "Les données de cet appareil ont été envoyées en ligne.");
     }).catch(function (erreur) {
@@ -387,6 +483,7 @@ document.getElementById("bouton-deconnexion-synchro").addEventListener("click", 
   await clientSupabase.auth.signOut();
   // L'appareil oublie la version en ligne : à la prochaine connexion, on redemandera quoi garder
   ecrireCle(CLE_SYNCHRO_BASE, null);
+  ecrireCle(CLE_SYNCHRO_COPIE, null);
   ecrireMessageSynchro("", "Déconnecté.");
 });
 
