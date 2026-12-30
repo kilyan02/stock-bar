@@ -22,7 +22,7 @@
   <!-- L'EN-TÊTE : le nom de la page à gauche, le bouton responsable et le bouton du menu à droite -->
   <header>
     <div>
-      <p class="nom-appli"><span id="nom-etablissement">Stock du bar</span> - version 4.2.1<span id="etat-synchro"></span></p>
+      <p class="nom-appli"><span id="nom-etablissement">Stock du bar</span> - version 4.3<span id="etat-synchro"></span></p>
       <h1 id="titre-page">Accueil</h1>
     </div>
     <div class="boutons-entete">
@@ -90,9 +90,11 @@
         <div id="commandes-prochaines"></div>
       </section>
 
-      <!-- Les fournisseurs sans jour fixe : seulement s'il y a quelque chose à leur commander -->
+      <!-- Les fournisseurs sans jour de commande : on les commande au besoin -->
       <section class="carte cache" id="carte-sans-jour">
-        <h2>Sans jour fixe</h2>
+        <h2>Au besoin (pas de jour fixe)</h2>
+        <p class="aide">Ces fournisseurs se commandent quand il le faut : pense à vérifier leur stock
+          en faisant le tour du bar.</p>
         <div id="commandes-sans-jour"></div>
       </section>
 
