@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Stock du bar</title>
-  <!-- La couleur de la barre du haut du téléphone (mise à jour par app.js selon l'apparence choisie) -->
+  <!-- La couleur de la barre du haut du téléphone (mise à jour par apparence.js selon l'apparence choisie) -->
   <meta name="theme-color" content="#ffffff">
   <!-- Version 3.1 : pour que l'appli s'installe comme une vraie appli sur l'écran d'accueil (iPhone et Android) -->
   <link rel="manifest" href="manifest.json">
@@ -15,14 +15,17 @@
   <meta name="apple-mobile-web-app-title" content="Stock">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <link rel="stylesheet" href="style.css">
-  <!-- Bibliothèque SheetJS : elle sait lire les fichiers Excel (.xlsx). Chargée depuis internet. -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <!-- Bibliothèque SheetJS : elle sait lire les fichiers Excel (.xlsx). Chargée depuis internet,
+       sans bloquer l'affichage ("defer"). -->
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <!-- Bibliothèque Supabase : la synchronisation en ligne -->
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js"></script>
 </head>
 <body>
   <!-- L'EN-TÊTE : le nom de la page à gauche, le bouton responsable et le bouton du menu à droite -->
   <header>
     <div>
-      <p class="nom-appli"><span id="nom-etablissement">Stock du bar</span> - version 4.9.1<span id="etat-synchro"></span></p>
+      <p class="nom-appli"><span id="nom-etablissement">Stock du bar</span> - version <span id="version-appli"></span><span id="etat-synchro"></span></p>
       <h1 id="titre-page">Accueil</h1>
     </div>
     <div class="boutons-entete">
@@ -54,7 +57,7 @@
 
     <p class="menu-section">Stock</p>
     <button type="button" class="lien-menu" data-page="stock" data-fournisseur="">Tout le stock</button>
-    <!-- Un bouton par fournisseur, fabriqué par app.js -->
+    <!-- Un bouton par fournisseur, fabriqué par navigation.js -->
     <div id="menu-fournisseurs"></div>
 
     <p class="menu-section">Gestion</p>
@@ -177,13 +180,13 @@
         <p class="aide">Choisis le PDF reçu par e-mail (le plus fiable) ou prends la facture en photo (bien à plat,
           bien éclairée). L'appli lit les produits, les quantités et les prix, puis te les montre pour vérification
           avant de les ajouter. Elle retient tes corrections : chaque facture est mieux reconnue que la précédente.</p>
-        <button type="button" id="bouton-lire-facture" style="margin-left: 0">Lire une facture (photo ou PDF)</button>
+        <button type="button" id="bouton-lire-facture">Lire une facture (photo ou PDF)</button>
         <input type="file" id="champ-fichier-facture" accept="image/*,application/pdf" class="cache">
         <p id="message-facture"></p>
         <div id="zone-facture" class="cache">
           <div id="liste-facture"></div>
-          <label class="ligne-case" style="display: flex; gap: 10px; align-items: flex-start; font-weight: normal">
-            <input type="checkbox" id="case-prix-facture" checked style="width: auto; margin-top: 3px">
+          <label class="ligne-case">
+            <input type="checkbox" id="case-prix-facture" checked>
             <span>Mettre à jour les prix d'achat avec ceux de la facture</span>
           </label>
           <button type="button" id="bouton-valider-facture">Ajouter au stock</button>
@@ -196,7 +199,7 @@
       <label for="champ-livraison-fournisseur">Fournisseur</label>
       <select id="champ-livraison-fournisseur"></select>
       <p id="info-livraison" class="aide"></p>
-      <button type="button" id="bouton-remplir-livraison" class="bouton-secondaire" style="margin-left: 0">Remplir avec la commande prévue</button>
+      <button type="button" id="bouton-remplir-livraison" class="bouton-secondaire a-gauche">Remplir avec la commande prévue</button>
       <div id="liste-livraison"></div>
       <!-- Les boutons restent visibles en bas de l'écran -->
       <div class="actions-inventaire">
@@ -281,7 +284,7 @@
           </select>
 
           <label for="champ-fournisseur">Fournisseur</label>
-          <!-- La liste est remplie par app.js, à partir des fournisseurs (Réglages > Fournisseurs) -->
+          <!-- La liste est remplie par fournisseurs.js, à partir des fournisseurs (Réglages > Fournisseurs) -->
           <select id="champ-fournisseur" required>
             <option value="">-- Choisir --</option>
           </select>
@@ -412,7 +415,7 @@
         </select>
 
         <!-- Version 3.0 : annuler une erreur (un + ou un − de trop) -->
-        <button type="button" id="bouton-annuler-mouvement" class="bouton-secondaire" style="margin-left: 0">Annuler le dernier mouvement</button>
+        <button type="button" id="bouton-annuler-mouvement" class="bouton-secondaire a-gauche">Annuler le dernier mouvement</button>
         <p id="message-historique"></p>
 
         <p id="info-historique" class="aide"></p>
@@ -515,7 +518,7 @@
         </select>
 
         <p id="message-apparence"></p>
-        <button type="button" id="bouton-apparence-defaut" class="bouton-secondaire" style="margin-left: 0">Revenir au style d'origine</button>
+        <button type="button" id="bouton-apparence-defaut" class="bouton-secondaire a-gauche">Revenir au style d'origine</button>
       </section>
 
       <section class="carte">
@@ -523,8 +526,8 @@
         <p class="aide">Ces informations sont ajoutées en bas de chaque commande envoyée aux fournisseurs,
           sous le nom affiché. Toutes les cases sont facultatives : une case vide n'apparaît pas.</p>
 
-        <label class="ligne-case" style="display: flex; gap: 10px; align-items: flex-start; font-weight: normal">
-          <input type="checkbox" id="case-signature" style="width: auto; margin-top: 3px">
+        <label class="ligne-case">
+          <input type="checkbox" id="case-signature">
           <span>Ajouter la signature en bas des commandes<br>
             <small class="aide">Décoche si Gmail (ou ta messagerie) ajoute déjà une signature, pour ne pas l'avoir deux fois.</small></span>
         </label>
@@ -541,8 +544,8 @@
         <label for="champ-tva">Numéro de TVA</label>
         <input type="text" id="champ-tva" maxlength="30" placeholder="Ex. : BE 0123.456.789">
 
-        <p class="aide" style="margin-top: 12px">Aperçu de la signature :</p>
-        <pre id="apercu-signature" style="white-space: pre-wrap; font-family: inherit; margin: 0; padding: 10px; border: 1px solid var(--bordure); border-radius: var(--rayon); background: var(--fond)"></pre>
+        <p class="aide">Aperçu de la signature :</p>
+        <pre id="apercu-signature"></pre>
       </section>
 
       <section class="carte">
@@ -598,7 +601,6 @@
     </section>
   </main>
 
-  <!-- Le code est en 3 fichiers (chacun trop gros sinon pour être envoyé d'un coup) : ils se lisent dans cet ordre -->
   <!-- ========== MODE TABLETTE (version 4.4) : un écran plein pour le bar ========== -->
   <div id="ecran-tablette" class="cache">
     <div class="barre-tablette">
@@ -626,17 +628,34 @@
     <input type="file" id="champ-photo-tablette" accept="image/*" class="cache">
   </div>
 
-  <script src="app1.js"></script>
-  <script src="app2.js"></script>
-  <script src="app3.js"></script>
-  <!-- La bibliothèque Supabase (synchronisation en ligne), puis notre code de synchronisation -->
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js"></script>
-  <script src="synchro.js"></script>
-  <script src="facture.js"></script>
-  <script src="tablette.js"></script>
-  <script src="rapport.js"></script>
-  <script src="prix.js"></script>
-  <!-- Vérifie s'il existe une version plus récente du site et l'installe toute seule -->
-  <script src="maj.js"></script>
+  <!-- Le code, un fichier par sujet (voir LISEZMOI.txt). outils.js et donnees.js en premier, demarrage.js en dernier. -->
+  <script src="js/config.js"></script>
+  <script src="js/outils.js"></script>
+  <script src="js/donnees.js"></script>
+  <script src="js/elements.js"></script>
+  <script src="js/produits.js"></script>
+  <script src="js/navigation.js"></script>
+  <script src="js/accueil.js"></script>
+  <script src="js/stock.js"></script>
+  <script src="js/commander.js"></script>
+  <script src="js/livraison.js"></script>
+  <script src="js/inventaire.js"></script>
+  <script src="js/pertes.js"></script>
+  <script src="js/historique.js"></script>
+  <script src="js/responsable.js"></script>
+  <script src="js/espace-responsable.js"></script>
+  <script src="js/prix.js"></script>
+  <script src="js/reglage-rapide.js"></script>
+  <script src="js/fournisseurs.js"></script>
+  <script src="js/apparence.js"></script>
+  <script src="js/sauvegarde.js"></script>
+  <script src="js/excel.js"></script>
+  <script src="js/recaps.js"></script>
+  <script src="js/rapport.js"></script>
+  <script src="js/facture.js"></script>
+  <script src="js/tablette.js"></script>
+  <script src="js/synchro.js"></script>
+  <script src="js/maj.js"></script>
+  <script src="js/demarrage.js"></script>
 </body>
 </html>
