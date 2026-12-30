@@ -22,7 +22,7 @@
   <!-- L'EN-TÊTE : le nom de la page à gauche, le bouton responsable et le bouton du menu à droite -->
   <header>
     <div>
-      <p class="nom-appli"><span id="nom-etablissement">Stock du bar</span> - version 4.4<span id="etat-synchro"></span></p>
+      <p class="nom-appli"><span id="nom-etablissement">Stock du bar</span> - version 4.4.1<span id="etat-synchro"></span></p>
       <h1 id="titre-page">Accueil</h1>
     </div>
     <div class="boutons-entete">
@@ -601,10 +601,8 @@
     </div>
     <p id="aide-tablette"></p>
     <div id="grille-tablette"></div>
-    <div id="bandeau-tablette" class="cache">
-      <span id="texte-bandeau-tablette"></span>
-      <button type="button" id="bouton-annuler-tablette">Annuler</button>
-    </div>
+    <!-- Une ligne "Annuler" par produit touché, chacune avec son compte à rebours -->
+    <div id="pile-tablette"></div>
     <input type="file" id="champ-photo-tablette" accept="image/*" class="cache">
   </div>
 
